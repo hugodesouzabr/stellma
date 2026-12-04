@@ -128,10 +128,15 @@ function appSaveActions(c, box, r) {
   const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
   const btn = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; wrap.appendChild(x); return x; };
   if (r.fileMode) {
+    box.textContent = 'Para abrir na horizontal, o servidor é salvo no Windows App (uma vez só):';
     const steps = document.createElement('ol'); steps.className = 'steps';
-    for (const t of ['Toque em "Baixar" no aviso do Safari.', 'Toque no ícone de download (seta) na barra do Safari e no arquivo ' + r.rdpFile.name + '.', 'O Windows App abre e o servidor fica salvo. Das próximas vezes, é só abrir por lá.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
+    for (const t of ['Se o Safari não perguntar sozinho, toque em "Baixar para o Windows App" e depois em "Baixar".', 'Toque em "Abrir o app Arquivos" e vá em Transferências.', 'Toque em ' + r.rdpFile.name + ': o Windows App abre e salva o servidor.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
     box.appendChild(steps);
-    btn('primary save-again', 'Baixar de novo', () => { api.download(r.rdpFile.name, r.rdpFile.text); });
+    const files = document.createElement('a'); files.className = 'button primary open-files'; files.href = 'shareddocuments://'; files.textContent = 'Abrir o app Arquivos'; wrap.appendChild(files);
+    wrap.prepend(files);
+    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'primary save-again'; dl.textContent = 'Baixar para o Windows App';
+    dl.onclick = () => api.download(r.rdpFile.name, r.rdpFile.text); wrap.prepend(dl);
+    btn('done-saved', 'Já está salvo no Windows App', () => { api.markSaved(r.key); toast('Pronto: das próximas vezes é só abrir pelo Windows App.'); box.textContent = `"${r.pcName}" salvo. Das próximas vezes, abra direto no Windows App.`; });
   } else {
     btn('primary save-again', 'Salvar de novo no Windows App', () => openConnection({ ...c, resave: true }, box));
   }
@@ -141,6 +146,8 @@ function appSaveActions(c, box, r) {
   const tip = document.createElement('p'); tip.className = 'hint';
   tip.textContent = 'Dica: deixe ligado "Sempre importar arquivos RDP" nos Ajustes do Windows App.';
   box.appendChild(tip);
+  box.hidden = false;
+  try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
 }
 
 // ---------- comandos ----------
