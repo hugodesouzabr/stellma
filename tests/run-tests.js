@@ -377,6 +377,16 @@ async function rotateIfAsked(p) {
     ok((await lastRdp()).username === 'suporte', 'trocar a padrão do grupo muda quem usa a padrão');
     await connRow('SRV01');
     ok((await lastRdp()).username === 'hugo', 'SRV01 continua com a credencial dele (não fica amarrado)');
+    // Duplicar direto na lista: copia tudo e abre a cópia para trocar o IP
+    const before = (await stored()).connections.length;
+    await row('SRV01').getByRole('button', { name: 'Duplicar' }).first().tap(); await p.waitForTimeout(300);
+    ok(await p.isVisible('#serverForm') && (await p.inputValue('#serverForm input[name=name]')).includes('(cópia)'), 'Duplicar na lista abre a cópia');
+    await p.fill('#serverForm input[name=name]', 'GTO-109'); await p.fill('#serverForm input[name=host]', '10.1.10.9'); await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(300);
+    const st = await stored(); const orig = st.connections.find((c) => c.host === '10.1.10.1'); const cp = st.connections.find((c) => c.host === '10.1.10.9');
+    ok(st.connections.length === before + 1 && cp && orig && cp.credentialId === orig.credentialId && cp.resolution === orig.resolution && cp.groupId === orig.groupId, 'cópia com IP novo mantém credencial, grupo e opções', JSON.stringify(cp));
+    await connRow('GTO-109');
+    q = await lastRdp();
+    ok(q['full address'] === '10.1.10.9:3389' && q.username === 'hugo' && q.domain === 'EMPRESA', 'a cópia conecta igual ao original, só com o IP novo', JSON.stringify(q));
 
     // Editar servidor: voltar para a padrão do grupo
     await row('SRV01').locator('.node-main').click();
@@ -406,7 +416,7 @@ async function rotateIfAsked(p) {
 
     // Recarregar: tudo salvo; senha só com a senha mestra
     await p.reload(); await p.waitForTimeout(500); await p.click('[data-view=conn]');
-    ok((await p.locator('#tree .node.server').count()) === 6, 'tudo continua salvo após recarregar');
+    ok((await p.locator('#tree .node.server').count()) === 7, 'tudo continua salvo após recarregar (inclui a cópia)');
     await p.evaluate(() => navigator.clipboard.writeText('-'));
     await p.locator('#credList .conn', { hasText: 'Admin GTO' }).getByRole('button', { name: 'Copiar senha' }).click();
     ok(await p.isVisible('#vaultForm') && !(await p.isVisible('#vaultConfirmRow')), 'após recarregar, pede a senha mestra');

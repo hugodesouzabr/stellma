@@ -1286,10 +1286,12 @@ loadInfo();
     const r = await connect({ ...s, user: fullUser(cred) }, $('#connHint')); // abre no mesmo toque
     if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); if (cached) toast('Salvo. Senha copiada: cole quando o app pedir.'); }
   };
-  $('#dupServer').onclick = async () => {
-    const s = readServer(); const copy = { ...s, id: uid(), name: s.name + ' (cópia)' };
-    data.connections.push(copy); await save(); openServer(copy); toast('Servidor duplicado');
-  };
+  // Cópia com todas as opções; abre a cópia para trocar nome/IP
+  async function duplicateServer(s) {
+    const copy = { ...s, id: uid(), name: (s.name || s.host) + ' (cópia)' };
+    data.connections.push(copy); await save(); openServer(copy); toast('Servidor duplicado: troque o IP e salve');
+  }
+  $('#dupServer').onclick = () => duplicateServer(readServer());
 
   // ---------- formulário do grupo ----------
   const gf = $('#groupForm');
@@ -1375,6 +1377,7 @@ loadInfo();
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
     acts.append(btn('Editar', () => openServer(s)));
+    acts.append(btn('Duplicar', () => duplicateServer(s)));
     acts.append(removeBtn('✕', async () => { data.connections = data.connections.filter((x) => x.id !== s.id); await save(); }, 'Remover servidor'));
     row.append(main, acts);
     return row;
