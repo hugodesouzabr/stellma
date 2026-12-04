@@ -38,14 +38,6 @@
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
-  // Entrega um arquivo pela folha "Compartilhar" do aparelho (ex.: escolher Windows App no iPhone); sem suporte, baixa.
-  async function shareFile(name, text, type = 'application/x-rdp') {
-    try {
-      const f = new File([text], name, { type });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return 'shared'; }
-    } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
-    download(name, text, type); return 'downloaded';
-  }
   function download(name, text, type = 'application/octet-stream') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -88,7 +80,7 @@
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, shareFile, rdpUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri,
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
