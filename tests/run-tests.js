@@ -90,7 +90,7 @@ async function rotateIfAsked(p) {
 }
 
 (async () => {
-  require('child_process').execSync('node ' + path.join(__dirname, '..', 'scripts', 'build-web.js'));
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'build-web.js')]); // aceita pastas com espaço (C:\Claude IA)
   const srv = await serve(); const base = `http://localhost:${srv.address().port}`;
   const b = await chromium.launch();
 
