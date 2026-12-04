@@ -196,6 +196,7 @@ async function rotateIfAsked(p) {
       ok(scUrl && scUrl.searchParams.get('name') === 'StellMa Conectar' && scUrl.searchParams.get('input') === 'text', 'atalho certo, recebendo texto');
       ok(scUrl && scUrl.searchParams.get('text').includes('full address:s:10.0.0.5') && scUrl.searchParams.get('text').includes('username:s:EMPRESA\\hugo'), 'o atalho recebe servidor e usuário');
       const tx = scUrl ? scUrl.searchParams.get('text') : '';
+      ok(!/prompt for credentials/.test(tx), 'não força pedir senha: o app usa a credencial salva');
       ok(/dynamic resolution:i:0/.test(tx) && /desktopwidth:i:(\d+)/.test(tx) && +tx.match(/desktopwidth:i:(\d+)/)[1] > +tx.match(/desktopheight:i:(\d+)/)[1] && !/screen mode|session bpp/.test(tx), 'no iPhone a tela vai fixa em paisagem, sem redimensionar', tx.replace(/\r\n/g, ' | '));
       ok(sc[0] && sc[0].activation !== false, 'atalho chamado dentro do toque');
       const dl5 = await Promise.all([p.waitForEvent('download', { timeout: 1500 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);

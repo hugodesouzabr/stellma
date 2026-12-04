@@ -175,7 +175,7 @@ function serve() {
     const p = await ctx.newPage(); await p.goto(base); await p.waitForTimeout(300);
     await p.click('[data-view=conn]'); await p.click('#newServerBtn'); await p.fill('#serverForm [name=host]', '10.0.0.5');
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#connectFromForm')]);
-    ok(fs.readFileSync(await dl.path(), 'utf8').includes('prompt for credentials:i:1'), 'no Mac o .rdp continua como antes');
+    const macTxt = fs.readFileSync(await dl.path(), 'utf8'); ok(macTxt.includes('full address:s:10.0.0.5') && !macTxt.includes('prompt for credentials:i:0'), 'no Mac o .rdp não força o i:0 do Windows');
     ok(await p.isHidden('#winDirect'), 'no Mac não aparece a ativação do Windows');
     await ctx.close();
   }

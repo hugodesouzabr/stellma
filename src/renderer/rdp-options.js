@@ -28,8 +28,10 @@
     if (o.admin) L.push('administrative session:i:1');
     if (o.gateway) L.push(`gatewayhostname:s:${o.gateway}`, 'gatewayusagemethod:i:1', 'gatewayprofileusagemethod:i:1');
     L.push(`autoreconnection enabled:i:${o.reconnect ? 1 : 0}`);
-    // promptCredentials false (Windows): o mstsc usa a senha guardada pelo "Lembrar-me" e só pergunta se não houver
-    L.push(`prompt for credentials:i:${o.promptCredentials === false ? 0 : 1}`, 'authentication level:i:2', 'session bpp:i:32');
+    // Sem 'prompt for credentials': o app usa a credencial que já guardou e só pede se ela falhar.
+    // Windows (promptCredentials false): grava 0 explicitamente para o mstsc usar a senha do Gerenciador de Credenciais.
+    if (o.promptCredentials === false) L.push('prompt for credentials:i:0');
+    L.push('authentication level:i:2', 'session bpp:i:32');
     if (o.user) L.push(`username:s:${o.user}`);
     return L.join('\r\n') + '\r\n';
   }
