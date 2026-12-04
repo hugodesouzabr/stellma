@@ -177,14 +177,6 @@ body.sheet-open { overflow: hidden; }
 @keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
 @media (orientation: landscape) { .phone { animation: none; transform: rotate(-90deg); border-color: var(--ok); } .phone span { background: var(--ok); } }
-
-/* teste de porta (app desktop) */
-.node .status { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: transparent; border: 1px solid var(--muted, #8a8fa3); }
-.node .status.up { background: #3ecf8e; border-color: #3ecf8e; }
-.node .status.down { background: #ef5b5b; border-color: #ef5b5b; }
-.node .status.wait { border-style: dashed; animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-#vaultRememberRow { margin: 10px 0; }
 .steps { margin: 10px 0 0; padding-left: 20px; color: var(--text, inherit); font-size: 14px; line-height: 1.5; }
 
 </style>
@@ -228,7 +220,6 @@ body.sheet-open { overflow: hidden; }
         <button type="button" id="newServerBtn">+ Servidor sem grupo</button>
         <button type="button" id="newCredBtn">+ Nova credencial</button>
         <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
-        <button type="button" id="checkAllBtn" data-only="desktop" title="Testa se a porta de cada servidor responde">Testar todos</button>
       </div>
       <div class="searchbar"><input id="treeSearch" type="search" placeholder="Buscar servidor, IP ou grupo" autocomplete="off"></div>
       <div id="listHint" class="hint"></div>
@@ -337,7 +328,6 @@ body.sheet-open { overflow: hidden; }
               <label>Senha mestra<input name="master" type="password" autocomplete="current-password"></label>
               <label id="vaultConfirmRow">Repita a senha mestra<input name="confirm" type="password" autocomplete="new-password"></label>
             </div>
-            <label class="check" id="vaultRememberRow" data-only="desktop" hidden><input type="checkbox" name="remember"> <span id="vaultRememberLabel">Lembrar a senha mestra neste computador</span></label>
             <div class="actions sheet-actions"><button type="submit" class="primary">Continuar</button></div>
           </form>
         </div>
@@ -559,7 +549,7 @@ body.sheet-open { overflow: hidden; }
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri,
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -595,9 +585,8 @@ body.sheet-open { overflow: hidden; }
               hint: `"${pc}" já está salvo no Windows App. Abra o Windows App e toque nele (abre na horizontal).` });
           }
           download(file, fileText);
-          markSaved(key);
-          return ok({ fileMode: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
-            hint: 'Toque em "Baixar" no aviso do Safari e depois no arquivo baixado: ele abre no Windows App e fica salvo lá.' });
+          return ok({ fileMode: true, key, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
+            hint: 'Toque em "Baixar" no aviso do Safari. Depois abra o app Arquivos › Transferências e toque no arquivo: ele abre no Windows App.' });
         }
         openUri(uri);
         const variants = [];
@@ -851,10 +840,15 @@ function appSaveActions(c, box, r) {
   const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
   const btn = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; wrap.appendChild(x); return x; };
   if (r.fileMode) {
+    box.textContent = 'Para abrir na horizontal, o servidor é salvo no Windows App (uma vez só):';
     const steps = document.createElement('ol'); steps.className = 'steps';
-    for (const t of ['Toque em "Baixar" no aviso do Safari.', 'Toque no ícone de download (seta) na barra do Safari e no arquivo ' + r.rdpFile.name + '.', 'O Windows App abre e o servidor fica salvo. Das próximas vezes, é só abrir por lá.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
+    for (const t of ['Se o Safari não perguntar sozinho, toque em "Baixar para o Windows App" e depois em "Baixar".', 'Toque em "Abrir o app Arquivos" e vá em Transferências.', 'Toque em ' + r.rdpFile.name + ': o Windows App abre e salva o servidor.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
     box.appendChild(steps);
-    btn('primary save-again', 'Baixar de novo', () => { api.download(r.rdpFile.name, r.rdpFile.text); });
+    const files = document.createElement('a'); files.className = 'button primary open-files'; files.href = 'shareddocuments://'; files.textContent = 'Abrir o app Arquivos'; wrap.appendChild(files);
+    wrap.prepend(files);
+    const dl = document.createElement('button'); dl.type = 'button'; dl.className = 'primary save-again'; dl.textContent = 'Baixar para o Windows App';
+    dl.onclick = () => api.download(r.rdpFile.name, r.rdpFile.text); wrap.prepend(dl);
+    btn('done-saved', 'Já está salvo no Windows App', () => { api.markSaved(r.key); toast('Pronto: das próximas vezes é só abrir pelo Windows App.'); box.textContent = `"${r.pcName}" salvo. Das próximas vezes, abra direto no Windows App.`; });
   } else {
     btn('primary save-again', 'Salvar de novo no Windows App', () => openConnection({ ...c, resave: true }, box));
   }
@@ -864,6 +858,8 @@ function appSaveActions(c, box, r) {
   const tip = document.createElement('p'); tip.className = 'hint';
   tip.textContent = 'Dica: deixe ligado "Sempre importar arquivos RDP" nos Ajustes do Windows App.';
   box.appendChild(tip);
+  box.hidden = false;
+  try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
 }
 
 // ---------- comandos ----------
@@ -967,7 +963,7 @@ const TOOL_LABELS = {
   diskutil: 'Utilitário de Disco', keychain: 'Acesso às Chaves', screenshot: 'Captura de tela', sharing: 'Compartilhamento',
   remotedesktop: 'Área de Trabalho Remota (ativar)', windowsupdate: 'Windows Update', display: 'Tela / monitores', apps: 'Aplicativos instalados',
   about: 'Sobre este PC', bluetooth: 'Bluetooth', sound: 'Som', storage: 'Armazenamento', defender: 'Segurança do Windows', wifi: 'Redes Wi-Fi',
-  security: 'Privacidade e Segurança', remotelogin: 'Compartilhamento (SSH e Tela)', softwareupdate: 'Atualização de Software', screensharing: 'Compartilhamento de Tela',
+  security: 'Privacidade e Segurança', softwareupdate: 'Atualização de Software', screensharing: 'Compartilhamento de Tela',
 };
 function buildTools() {
   const box = $('#toolGrid'); box.innerHTML = '';
@@ -1051,29 +1047,8 @@ loadInfo();
   }
   async function decrypt(sec) { return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(sec.iv) }, vaultKey, unb64(sec.data))); }
   let pendingVault = null;
-  // App desktop: a senha mestra pode ficar guardada pelo sistema (Mac: Keychain · Windows: cofre do Windows)
-  const KEYCHAIN = typeof api.secretGet === 'function';
-  const SECRET_KEY = 'vault-master';
-  async function openVault(master) {
-    vaultKey = await deriveKey(master, unb64(data.vault.salt));
-    try { if ((await decrypt(data.vault.check)) !== 'stellma-ok') throw 0; } catch { vaultKey = null; return false; }
-    for (const c of data.credentials) if (c.secret) { try { plain.set(c.id, await decrypt(c.secret)); } catch {} }
-    $('#lockBtn').hidden = false;
-    return true;
-  }
-  async function tryKeychain() {
-    if (!KEYCHAIN || !data.vault) return false;
-    try {
-      const r = await api.secretGet(SECRET_KEY);
-      if (!r || !r.ok || !r.value) return false;
-      if (await openVault(r.value)) return true;
-      await api.secretClear(SECRET_KEY); // senha mestra mudou: a guardada não serve mais
-    } catch {}
-    return false;
-  }
-  async function withVault(fn) {
+  function withVault(fn) {
     if (vaultKey) return fn();
-    if (await tryKeychain()) return fn();
     if (!window.crypto || !crypto.subtle) return toast('Este navegador não permite guardar senhas com segurança aqui.', true);
     pendingVault = fn;
     const f = $('#vaultForm'); f.reset();
@@ -1082,11 +1057,6 @@ loadInfo();
       ? 'Crie uma senha mestra. Ela protege as senhas guardadas neste aparelho e não pode ser recuperada.'
       : 'Digite a senha mestra para usar as senhas guardadas.';
     $('#vaultConfirmRow').hidden = !creating;
-    if (KEYCHAIN && $('#vaultRememberRow')) {
-      $('#vaultRememberRow').hidden = false;
-      $('#vaultRememberLabel').textContent = api.platform === 'darwin' ? 'Lembrar a senha mestra neste Mac (Keychain)'
-        : api.platform === 'win32' ? 'Lembrar a senha mestra neste computador (cofre do Windows)' : 'Lembrar a senha mestra neste computador';
-    }
     pushPanel('vaultForm'); f.master.focus();
   }
   $('#vaultForm').addEventListener('submit', async (e) => {
@@ -1101,23 +1071,18 @@ loadInfo();
         vaultKey = await deriveKey(master, salt);
         data.vault = { salt: b64(salt), check: await encrypt('stellma-ok') };
         await save();
-      } else if (!(await openVault(master))) return toast('Senha mestra incorreta', true);
+      } else {
+        vaultKey = await deriveKey(master, unb64(data.vault.salt));
+        try { if ((await decrypt(data.vault.check)) !== 'stellma-ok') throw 0; } catch { vaultKey = null; return toast('Senha mestra incorreta', true); }
+      }
     } catch (err) { vaultKey = null; return toast('Não foi possível abrir o cofre: ' + err.message, true); }
-    if (KEYCHAIN && f.remember) {
-      const r = await (f.remember.checked ? api.secretSet(SECRET_KEY, master) : api.secretClear(SECRET_KEY)).catch((e) => ({ ok: false, error: e.message }));
-      if (f.remember.checked) toast(r && r.ok ? (api.platform === 'darwin' ? 'Senha mestra guardada no Keychain do Mac' : 'Senha mestra guardada neste computador') : 'Não consegui guardar a senha mestra: ' + (r && r.error), !(r && r.ok));
-    }
     for (const c of data.credentials) if (c.secret) { try { plain.set(c.id, await decrypt(c.secret)); } catch {} }
     $('#lockBtn').hidden = false;
     const fn = pendingVault; pendingVault = null;
     stack.pop(); showTop();
     if (fn) fn();
   });
-  $('#lockBtn').onclick = async () => {
-    vaultKey = null; plain.clear(); $('#lockBtn').hidden = true;
-    if (KEYCHAIN) { await api.secretClear(SECRET_KEY).catch(() => {}); toast('Senhas bloqueadas. A senha mestra foi esquecida neste computador.'); }
-    else toast('Senhas bloqueadas');
-  };
+  $('#lockBtn').onclick = () => { vaultKey = null; plain.clear(); $('#lockBtn').hidden = true; toast('Senhas bloqueadas'); };
   function copyPassword(cred) {
     const go = () => { const p = plain.get(cred.id); if (p === undefined) return toast('Não foi possível ler a senha', true); copyText(p).then(() => toast('Senha copiada. Cole quando o app pedir.')); };
     if (vaultKey) go(); else withVault(go);
@@ -1322,38 +1287,11 @@ loadInfo();
     }, 'ghost', title);
     return b;
   }
-  // ---------- testar porta (app desktop) ----------
-  const DEFAULT_PORT = { rdp: 3389, ssh: 22, vnc: 5900 };
-  const statusOf = new Map(); // id -> {open, ms, error}
-  function paintStatus(id) {
-    const st = statusOf.get(id); const dot = document.querySelector(`#tree .node.server[data-id="${CSS.escape(id)}"] .status`);
-    if (!dot) return;
-    dot.className = 'status' + (!st ? '' : st.wait ? ' wait' : st.open ? ' up' : ' down');
-    dot.title = !st ? 'Não testado' : st.wait ? 'Testando…' : st.open ? `Respondendo (${st.ms} ms)` : (st.error || 'Sem resposta');
-  }
-  async function testServer(s, quiet) {
-    const port = Number(s.port) || DEFAULT_PORT[s.type || 'rdp'] || 3389;
-    statusOf.set(s.id, { wait: true }); paintStatus(s.id);
-    let r; try { r = await api.checkPort({ host: s.host, port, timeout: 3000 }); } catch (e) { r = { ok: false, error: e.message }; }
-    const st = r && r.ok ? { open: r.open, ms: r.ms, error: r.error } : { open: false, error: (r && r.error) || 'Falhou' };
-    statusOf.set(s.id, st); paintStatus(s.id);
-    if (!quiet) toast(st.open ? `${s.name || s.host}: porta ${port} respondendo (${st.ms} ms)` : `${s.name || s.host}: porta ${port} sem resposta. ${st.error || ''}`, !st.open);
-    return st;
-  }
-  $('#checkAllBtn')?.addEventListener('click', async () => {
-    if (!api.checkPort) return;
-    const list = data.connections.slice(); let up = 0;
-    toast(`Testando ${list.length} servidores…`);
-    for (let i = 0; i < list.length; i += 8) up += (await Promise.all(list.slice(i, i + 8).map((s) => testServer(s, true)))).filter((x) => x.open).length;
-    toast(`${up} de ${list.length} servidores respondendo`, up < list.length);
-  });
-
   function serverRow(s, depth) {
     const cred = effectiveCred(s);
     const row = el('div', 'node server'); row.setAttribute('role', 'treeitem'); row.dataset.id = s.id;
     row.style.setProperty('--depth', depth);
     const main = el('div', 'node-main');
-    if (api.checkPort) main.append(el('span', 'status'));
     main.append(el('span', 'pill', (s.type || 'rdp').toUpperCase()));
     const meta = el('div', 'meta');
     meta.append(el('strong', '', s.name || s.host));
@@ -1365,7 +1303,6 @@ loadInfo();
     const acts = el('div', 'node-actions');
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
-    if (api.checkPort) acts.append(btn('Testar', () => testServer(s), '', 'Testar se a porta responde'));
     acts.append(btn('Editar', () => openServer(s)));
     acts.append(removeBtn('✕', async () => { data.connections = data.connections.filter((x) => x.id !== s.id); await save(); }, 'Remover servidor'));
     row.append(main, acts);
@@ -1414,7 +1351,6 @@ loadInfo();
     data.groups.filter((g) => !g.parentId || !groupById(g.parentId)).forEach((g) => { const nd = groupNode(g, 0, filter, q); if (nd) tree.append(nd); });
     const loose = data.connections.filter((c) => !c.groupId || !groupById(c.groupId)).filter(filter);
     if (loose.length) { tree.append(el('div', 'loose-title', 'Sem grupo')); loose.forEach((s) => tree.append(serverRow(s, 0))); }
-    for (const id of statusOf.keys()) paintStatus(id);
     if (!tree.children.length) tree.append(el('p', 'muted', q ? 'Nada encontrado.' : 'Nenhum grupo ainda. Toque em "+ Novo grupo" (ex.: Grupo GTO) e depois no + do grupo para adicionar servidores.'));
     renderCreds();
   }
@@ -1451,7 +1387,6 @@ loadInfo();
   // ---------- exportar / importar ----------
   $('#exportConns')?.addEventListener('click', () => {
     const text = JSON.stringify(data, null, 2);
-    if (api.saveFile) { api.saveFile({ name: 'stellma-conexoes.json', text }).then((r) => { if (r && r.ok && r.path) toast('Exportado em ' + r.path + '. As senhas continuam criptografadas.'); }); return; }
     if (api.download) api.download('stellma-conexoes.json', text, 'application/json');
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = 'stellma-conexoes.json'; a.click(); }
     toast('Exportado. As senhas continuam criptografadas com a sua senha mestra.');

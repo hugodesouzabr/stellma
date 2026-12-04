@@ -155,6 +155,13 @@ async function rotateIfAsked(p) {
       const fr = (await f.evaluate(() => window.__files))[0];
       ok(fr && fr.activation !== false, 'download acontece dentro do toque do usuário');
       ok((await f.locator('#connHint ol.steps li').count()) === 3, 'mostra os 3 passos curtos');
+      ok((await f.getAttribute('#connHint a.open-files', 'href')) === 'shareddocuments://', 'botão abre o app Arquivos');
+      const [dlBtn] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connHint button.save-again')]);
+      ok(!!dlBtn && /\.rdp$/.test(dlBtn.suggestedFilename()), 'botão "Baixar para o Windows App" baixa o .rdp');
+      // sem confirmar, o próximo Conectar baixa de novo (não finge que salvou)
+      const dlAgain = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);
+      ok(!!dlAgain, 'sem confirmar, Conectar baixa de novo');
+      await f.tap('#connHint button.done-saved'); await p.waitForTimeout(200);
       // 2º Conectar: já salvo, não baixa de novo
       const dl2 = await Promise.all([p.waitForEvent('download', { timeout: 1500 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);
       await p.waitForTimeout(300);
@@ -299,6 +306,7 @@ async function rotateIfAsked(p) {
     await connRow('SRV01');
     let q = await lastRdp();
     ok(q['full address'] === '10.1.10.1:3389' && q.username === 'hugo' && q.domain === 'EMPRESA', 'SRV01 conecta com a credencial Hugo', JSON.stringify(q));
+    ok(await p.locator('#listHint button.save-again').isVisible() && await p.locator('#listHint button.save-again').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'Conectar na árvore mostra o botão de baixar na tela');
     await connRow('10.1.10.2');
     q = await lastRdp();
     ok(q.username === 'admin' && q.domain === 'GTO', '10.1.10.2 conecta com a padrão do grupo (Admin GTO)');

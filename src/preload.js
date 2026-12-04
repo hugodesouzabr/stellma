@@ -20,9 +20,4 @@ contextBridge.exposeInMainWorld('stellma', {
   listConnections: () => ipcRenderer.invoke('conn:list'),
   saveConnections: (list) => ipcRenderer.invoke('conn:save', list),
   pickFolder: () => ipcRenderer.invoke('dialog:folder'),
-  checkPort: (opts) => ipcRenderer.invoke('net:check', opts),
-  secretGet: (key) => ipcRenderer.invoke('secret:get', key),
-  secretSet: (key, value) => ipcRenderer.invoke('secret:set', { key, value }),
-  secretClear: (key) => ipcRenderer.invoke('secret:clear', key),
-  saveFile: (opts) => ipcRenderer.invoke('file:save', opts),
 });

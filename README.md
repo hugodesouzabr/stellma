@@ -33,34 +33,7 @@ npm run dist:win       # gera pacote Windows (rodar no Windows)
 npm run dist:mac       # gera pacote Mac (rodar no Mac)
 ```
 
-## App para Mac
-
-O app Mac usa os programas que já existem no Mac:
-
-| | Como funciona no app Mac |
-|---|---|
-| RDP | Gera o `.rdp` com as opções do servidor e abre direto no **Windows App** (se não estiver instalado, abre a App Store) |
-| SSH | Abre o **Terminal** (ou iTerm2) já rodando `ssh usuario@host` — sem pedir permissão de automação |
-| VNC | Abre o **Compartilhamento de Tela** com o usuário preenchido |
-| Testar | Botão **Testar** em cada servidor e **Testar todos**: bolinha verde/vermelha conforme a porta responde |
-| Senhas | Cofre igual ao da web (senha mestra). Opção **Lembrar a senha mestra neste Mac**, guardada no **Keychain** |
-| Comandos e rede | ping, traceroute, DNS, teste de porta e portas abertas rodam no app, com a saída na tela |
-
-```
-npm install
-npm run dist:mac       # gera dist/Stellma-…-mac-arm64.dmg / -x64.dmg e .zip (rodar num Mac)
-npm run test:mac       # testes da parte Mac (rodam em qualquer sistema)
-npm run test:desktop   # abre o app de verdade e testa (Linux: xvfb-run -a npm run test:desktop)
-```
-
-O app não tem assinatura da Apple (sem conta de desenvolvedor). Na primeira vez: clique com o botão direito em
-Stellma › **Abrir** › **Abrir**. Se o Mac disser que o app "está danificado", rode no Terminal
-`xattr -cr /Applications/Stellma.app` e abra de novo.
-
-Para trazer os servidores da versão web: na web, **Exportar tudo**; no app, **Importar**.
-
 ## Estrutura
 - `src/renderer/` interface (HTML/CSS/JS puro), compartilhada entre web e desktop
 - `src/renderer/web-api.js` o que o navegador consegue fazer sozinho
 - `src/preload.js`, `src/main.js`, `src/integrations.js` chamadas nativas do app desktop
-- `src/mac.js` o que é só do Mac (Windows App, Terminal, Compartilhamento de Tela, atalhos)

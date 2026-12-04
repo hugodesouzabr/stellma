@@ -51,7 +51,6 @@
         <button type="button" id="newServerBtn">+ Servidor sem grupo</button>
         <button type="button" id="newCredBtn">+ Nova credencial</button>
         <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
-        <button type="button" id="checkAllBtn" data-only="desktop" title="Testa se a porta de cada servidor responde">Testar todos</button>
       </div>
       <div class="searchbar"><input id="treeSearch" type="search" placeholder="Buscar servidor, IP ou grupo" autocomplete="off"></div>
       <div id="listHint" class="hint"></div>
@@ -160,7 +159,6 @@
               <label>Senha mestra<input name="master" type="password" autocomplete="current-password"></label>
               <label id="vaultConfirmRow">Repita a senha mestra<input name="confirm" type="password" autocomplete="new-password"></label>
             </div>
-            <label class="check" id="vaultRememberRow" data-only="desktop" hidden><input type="checkbox" name="remember"> <span id="vaultRememberLabel">Lembrar a senha mestra neste computador</span></label>
             <div class="actions sheet-actions"><button type="submit" class="primary">Continuar</button></div>
           </form>
         </div>
