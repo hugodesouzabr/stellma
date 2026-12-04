@@ -10,6 +10,12 @@
   <meta name="apple-mobile-web-app-title" content="StellMa">
   
   <title>StellMa</title>
+  <script>window.STELLMA_VERSION = "f9bd6a3";
+(function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+  if (!j || !j.v || j.v === window.STELLMA_VERSION) return; var k = 'stellma.reloadedFor';
+  try { if (sessionStorage.getItem(k) === j.v) return; sessionStorage.setItem(k, j.v); } catch (e) { return; }
+  location.replace(location.pathname + '?v=' + j.v + location.hash);
+}).catch(function () {}); } catch (e) {} })();</script>
   <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "https://www.icloud.com/shortcuts/7ce7c8e790cd45d1ae82c741d3d053cc" };</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
@@ -189,6 +195,8 @@ body.sheet-open { overflow: hidden; }
 .rotate-card p { margin: 0; color: var(--muted); }
 .rotate-card b { color: var(--text); font-size: 17px; }
 .rotate-card button { width: 100%; min-height: 46px; }
+/* Em pé: a tela já aparece deitada (girada 90°), o que obriga a virar o celular */
+@media (orientation: portrait) { .rotate-card { transform: rotate(90deg); width: min(80vh, 520px); max-width: none; } }
 .phone { width: 64px; height: 108px; border: 4px solid var(--accent2); border-radius: 14px; position: relative; animation: spin 2.2s ease-in-out infinite; margin: 0 0 8px; }
 .phone span { position: absolute; bottom: 6px; left: 50%; width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: var(--accent2); }
 @keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
@@ -366,7 +374,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
       <hr>
       <button type="button" data-icon="ticket" class="soon" disabled>Chamados <span class="tag">Em breve</span></button>
     </nav>
-    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">StellMa</span> <span id="osBadge" class="muted">…</span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
+    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">StellMa</span> <span id="osBadge" class="muted">…</span> <span id="appVersion" class="muted"></span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
   </aside>
 
   <main>
@@ -1398,6 +1406,7 @@ window.STELLMA_COMMANDS.other = window.STELLMA_COMMANDS.win32;
 // Interface do app. Mesma UI para a versão web (navegador) e para o app desktop opcional.
 const api = window.stellma;
 const WEB = api.mode === 'web';
+if (window.STELLMA_VERSION && document.getElementById('appVersion')) document.getElementById('appVersion').textContent = 'v' + window.STELLMA_VERSION;
 // Nome do app vem do package.json (build web substitui __APP_NAME__; no desktop vem do preload)
 const APP_NAME = api.appName || (document.title.includes('__APP_NAME__') ? 'App' : document.title);
 document.title = APP_NAME; document.querySelectorAll('.app-name').forEach((e) => { e.textContent = APP_NAME; });
@@ -1532,7 +1541,7 @@ function updateRotate() {
   if (!rotatePending) return;
   const land = !portrait();
   $('#rotateGo').hidden = !land;
-  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Primeira conexão com este servidor: vire o celular na horizontal. Ele abre sozinho.';
+  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Vire o celular para conectar. Abre sozinho.';
   if (land && !rotatePending.fired) { rotatePending.fired = true; const p = rotatePending; setTimeout(() => { if (rotatePending === p) finishRotate(); }, 350); }
 }
 function finishRotate() {
