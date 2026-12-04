@@ -1,7 +1,11 @@
 // Testes da versão web no Windows (Edge e Chrome), sem instalar nada.
 // Rodar: node tests/windows-web-tests.js   (gera o site antes com npm run build:web)
 // Serve a pasta docs/ (o mesmo que o GitHub Pages publica) e simula um PC com Windows.
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
+// STELLMA_ENGINES=chromium,firefox,msedge  -> motores de verdade (no Windows: Edge instalado e Firefox do Playwright).
+// Padrão: chromium simulando Edge, Chrome e a identificação do Firefox.
+const ENGINES = (process.env.STELLMA_ENGINES || 'chromium').split(',').map((x) => x.trim()).filter(Boolean);
+const ON_WINDOWS = process.platform === 'win32';
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const DOCS = path.join(__dirname, '..', 'docs');
 let pass = 0, fail = 0;
@@ -10,6 +14,8 @@ const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ✓'
 const UAS = {
   Edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
   Chrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  // Firefox: aqui só o jeito como ele se apresenta (sem userAgentData); o motor de verdade é testado no Windows
+  'Firefox (identificação)': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
 };
 // Registra os links de sistema (ms-settings:, windowsdefender: ...) em vez de abrir
 const CAPTURE = () => {
@@ -35,12 +41,21 @@ function serve() {
 (async () => {
   require('child_process').execSync('node ' + path.join(__dirname, '..', 'scripts', 'build-web.js'));
   const srv = await serve(); const base = `http://localhost:${srv.address().port}/`;
-  const b = await chromium.launch();
+  const runs = [];
+  for (const eng of ENGINES) {
+    if (eng === 'chromium') { const b = await chromium.launch(); for (const [n, ua] of Object.entries(UAS)) runs.push([b, n, ua]); }
+    if (eng === 'msedge') runs.push([await chromium.launch({ channel: 'msedge' }), 'Edge (de verdade)', null]);
+    if (eng === 'firefox') runs.push([await firefox.launch({ firefoxUserPrefs: { 'dom.events.asyncClipboard.readText': true, 'dom.events.testing.asyncClipboard': true } }), 'Firefox (de verdade)', null]);
+  }
+  const b = runs[0][0];
 
-  for (const [browser, ua] of Object.entries(UAS)) {
+  for (const [bb, browser, ua] of runs) {
     console.log(`\n${browser} no Windows`);
-    const ctx = await b.newContext({ userAgent: ua, viewport: { width: 1366, height: 768 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    const isFx = bb.browserType().name() === 'firefox';
+    const ctx = await bb.newContext({ ...(ua ? { userAgent: ua } : {}), viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...(isFx ? {} : { permissions: ['clipboard-read', 'clipboard-write'] }) });
+    if (!ua && !ON_WINDOWS) throw new Error('Motores de verdade só no Windows');
     await ctx.addInitScript(CAPTURE);
+    if (browser.startsWith('Firefox')) await ctx.addInitScript(() => { delete Navigator.prototype.userAgentData; });
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(base); await p.waitForTimeout(400);
     const clip = () => p.evaluate(() => navigator.clipboard.readText());
@@ -111,8 +126,8 @@ function serve() {
   }
 
   // Mac continua pedindo a senha no Windows App (não muda)
-  console.log('\nMac (não muda)');
-  {
+  if (ENGINES.includes('chromium')) {
+    console.log('\nMac (não muda)');
     const ctx = await b.newContext({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', acceptDownloads: true });
     await ctx.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
     const p = await ctx.newPage(); await p.goto(base); await p.waitForTimeout(300);
@@ -122,7 +137,8 @@ function serve() {
     await ctx.close();
   }
 
-  await b.close(); srv.close();
+  for (const x of new Set(runs.map((r) => r[0]))) await x.close();
+  srv.close();
   console.log(`\n${pass} passaram, ${fail} falharam`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
