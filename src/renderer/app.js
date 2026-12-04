@@ -1,6 +1,9 @@
-// Interface do Stellma. Mesma UI para a versão web (navegador) e para o app desktop opcional.
+// Interface do app. Mesma UI para a versão web (navegador) e para o app desktop opcional.
 const api = window.stellma;
 const WEB = api.mode === 'web';
+// Nome do app vem do package.json (build web substitui __APP_NAME__; no desktop vem do preload)
+const APP_NAME = api.appName || (document.title.includes('__APP_NAME__') ? 'App' : document.title);
+document.title = APP_NAME; document.querySelectorAll('.app-name').forEach((e) => { e.textContent = APP_NAME; });
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 let info = { platform: api.platform || 'other', platformName: '', tools: [] };
@@ -191,7 +194,7 @@ function renderCmdLib() {
 }
 function downloadBat(label, cmd, kind) {
   const line = kind === 'ps' ? `powershell -NoExit -Command "${cmd.replace(/"/g, '\\"')}"` : `${cmd}\r\npause`;
-  const text = `@echo off\r\nREM Gerado pelo Stellma: ${label}\r\n${line}\r\n`;
+  const text = `@echo off\r\nREM Gerado pelo ${APP_NAME}: ${label}\r\n${line}\r\n`;
   api.download(`stellma-${label.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}.bat`, text, 'application/x-bat');
   toast('Arquivo .bat baixado. Dê dois cliques para rodar.');
 }
@@ -258,7 +261,7 @@ function buildTools() {
   const box = $('#toolGrid'); box.innerHTML = '';
   if (!info.tools.length) {
     box.innerHTML = info.platform === 'ios'
-      ? '<p class="muted">No iPhone e iPad a Apple não deixa sites abrirem os Ajustes. Abra o Stellma no Windows ou Mac para ver os atalhos do sistema.</p>'
+      ? '<p class="muted">No iPhone e iPad a Apple não deixa sites abrirem os Ajustes. Abra o ' + APP_NAME + ' no Windows ou Mac para ver os atalhos do sistema.</p>'
       : '<p class="muted">Abra no Windows ou Mac para ver os atalhos deste sistema.</p>';
     return;
   }

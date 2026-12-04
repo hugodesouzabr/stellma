@@ -216,7 +216,7 @@ async function rotateIfAsked(p) {
     ok((await p.textContent('#osBadge')).includes('iPhone'), 'abre e detecta iPhone');
     ok(await p.evaluate(() => !window.stellma.embedded), 'roda fora da moldura (links de app liberados)');
     const manifest = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
-    ok(manifest.name === 'Stellma' && manifest.display === 'standalone', 'manifest para Tela de Início');
+    ok(manifest.name === 'StellMa' && (await p.title()) === 'StellMa' && (await p.textContent('.app-name')) === 'StellMa' && manifest.display === 'standalone', 'nome StellMa no título, na marca e na Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
     const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.tap('#connectFromForm')]);

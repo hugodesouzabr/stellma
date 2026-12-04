@@ -1,3 +1,4 @@
+const APP_NAME = require('../package.json').productName;
 const { app, BrowserWindow, ipcMain, dialog, Notification, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -11,7 +12,7 @@ function saveStore(list) { fs.mkdirSync(path.dirname(storeFile()), { recursive: 
 function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 780, minWidth: 900, minHeight: 600,
-    title: 'Stellma',
+    title: APP_NAME,
     backgroundColor: '#0f1117',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
@@ -19,6 +20,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: ['--app-name=' + APP_NAME],
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -44,7 +46,7 @@ handle('cmd:run', ({ command, cwd }) => {
     (rid, data) => win?.webContents.send('cmd:data', { id: rid, data }),
     (rid, code) => {
       win?.webContents.send('cmd:exit', { id: rid, code });
-      if (!win?.isFocused() && Notification.isSupported()) new Notification({ title: 'Stellma', body: `Comando terminou (código ${code})` }).show();
+      if (!win?.isFocused() && Notification.isSupported()) new Notification({ title: APP_NAME, body: `Comando terminou (código ${code})` }).show();
     }, cwd);
   return { id };
 });

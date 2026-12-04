@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 // window.stellma não existe e a UI esconde os recursos que precisam do sistema.
 contextBridge.exposeInMainWorld('stellma', {
   mode: 'desktop',
+  appName: ((process.argv || []).find((a) => a.startsWith('--app-name=')) || '').slice(11),
   platform: process.platform,
   info: () => ipcRenderer.invoke('sys:info'),
   openTerminal: (opts) => ipcRenderer.invoke('terminal:open', opts),
