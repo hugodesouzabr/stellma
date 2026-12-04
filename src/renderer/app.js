@@ -119,7 +119,7 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 // ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
 // iPhone: o Windows App guarda a orientação da PRIMEIRA conexão de cada servidor (descoberta do Hugo,
 // 2026-12-04): se ela for feita com o celular na horizontal, as próximas já abrem na horizontal.
-// Então, só na primeira conexão de cada servidor e só se o celular estiver em pé, o StellMa pede para
+// Então, só na primeira conexão de cada servidor e só se o celular estiver em pé, o Stellma pede para
 // virar e abre sozinho quando virar. Depois disso nunca mais pede.
 const portrait = () => window.matchMedia('(orientation: portrait)').matches;
 let rotatePending = null;
