@@ -3,6 +3,7 @@
 const { chromium, devices } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const DIST = path.join(__dirname, '..', 'dist');
+const DOCS = path.join(__dirname, '..', 'docs');
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, extra); } };
 
@@ -25,6 +26,12 @@ function serve() {
       if (req.url.startsWith('/frame')) { // imita o visualizador de links: página em iframe com sandbox, outra origem
         resp.setHeader('content-type', 'text/html; charset=utf-8');
         return resp.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style=margin:0><iframe id=f sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation" src="http://127.0.0.1:${srv.address().port}/stellma-link.html" style="width:100%;height:100vh;border:0"></iframe>`);
+      }
+      if (req.url.startsWith('/site/')) { // o que o GitHub Pages publica (pasta docs/)
+        const g = path.join(DOCS, req.url.slice(6).split('?')[0] || 'index.html');
+        if (!fs.existsSync(g)) { resp.statusCode = 404; return resp.end(); }
+        resp.setHeader('content-type', g.endsWith('.html') ? 'text/html; charset=utf-8' : g.endsWith('.png') ? 'image/png' : g.endsWith('.svg') ? 'image/svg+xml' : 'application/json');
+        return fs.createReadStream(g).pipe(resp);
       }
       if (!fs.existsSync(f)) { resp.statusCode = 404; return resp.end(); }
       resp.setHeader('content-type', f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream');
@@ -114,6 +121,26 @@ const CAPTURE = () => {
     const txt = fs.readFileSync(await dl.path(), 'utf8');
     ok(dl.suggestedFilename().endsWith('.rdp') && txt.includes('full address:s:10.0.0.5') && txt.includes('username:s:EMPRESA\\hugo'), 'baixa arquivo .rdp correto');
     ok((await p.locator('#toolGrid .tile').count()) > 0, 'atalhos do sistema aparecem');
+    await ctx.close();
+  }
+
+  // ---------- 4. Site do GitHub Pages no iPhone (sem moldura) ----------
+  console.log('\n4. Site do GitHub Pages no iPhone');
+  {
+    const ctx = await b.newContext({ ...devices['iPhone 13'] }); await ctx.addInitScript(CAPTURE);
+    const p = await ctx.newPage(); const bad = []; p.on('response', (r) => r.status() >= 400 && bad.push(r.url()));
+    const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(base + '/site/'); await p.waitForTimeout(800);
+    ok((await p.textContent('#osBadge')).includes('iPhone'), 'abre e detecta iPhone');
+    ok(await p.evaluate(() => !window.stellma.embedded), 'roda fora da moldura (links de app liberados)');
+    const manifest = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+    ok(manifest.name === 'Stellma' && manifest.display === 'standalone', 'manifest para Tela de Início');
+    ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
+    await p.click('[data-view=conn]'); await p.fill('input[name=host]', '10.0.0.5'); await p.fill('input[name=user]', 'EMPRESA\\hugo');
+    await p.tap('#connForm button[type=submit]'); await p.waitForTimeout(300);
+    const o = (await p.evaluate(() => window.__opened))[0];
+    ok(o && o.protocol === 'rdp:' && o.target === '' && parseRdp(o.href)['full address'] === '10.0.0.5:3389', 'Conectar abre rdp: direto na página', JSON.stringify(o));
+    ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
     await ctx.close();
   }
 
