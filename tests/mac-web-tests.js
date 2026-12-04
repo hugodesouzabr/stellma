@@ -106,6 +106,27 @@ function serve() {
     await p.click('[data-view=term]');
     ok((await p.inputValue('#cmdOs')) === 'darwin', 'Comandos já mostram os do Mac');
     ok(await p.locator('#cmdLib button', { hasText: '.bat' }).count() === 0, 'não oferece .bat no Mac');
+    // Credencial com senha guardada: a senha vai para a área de transferência e o .rdp leva o usuário
+    await p.click('[data-view=conn]');
+    await p.click('#newCredBtn');
+    await p.fill('#credForm input[name=name]', 'Admin Mac'); await p.fill('#credForm input[name=user]', 'XYZ\\admin');
+    await p.fill('#credForm input[name=password]', 'Senha#123');
+    await p.click('#credForm button[type=submit]'); await p.waitForTimeout(300);
+    if (await p.isVisible('#vaultForm')) {
+      await p.fill('#vaultForm input[name=master]', 'mestra123');
+      if (await p.isVisible('#vaultForm input[name=confirm]')) await p.fill('#vaultForm input[name=confirm]', 'mestra123');
+      await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(1500);
+    }
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('stellma.connections')); const c = d.credentials.find((x) => x.name === 'Admin Mac');
+      d.connections.find((x) => x.id === 's1').credentialId = c.id; localStorage.setItem('stellma.connections', JSON.stringify(d)); });
+    await p.evaluate(() => window.stellmaConnections && window.stellmaConnections.reload && window.stellmaConnections.reload());
+    await p.waitForTimeout(300);
+    await p.evaluate(() => { window.__copied = []; });
+    const [dl2] = await Promise.all([p.waitForEvent('download'), row('ADDDS02').getByRole('button', { name: 'Conectar' }).click()]);
+    const rdp2 = fs.readFileSync(await dl2.path(), 'utf8');
+    await p.waitForTimeout(300);
+    ok(rdp2.includes('username:s:XYZ\\admin') && !rdp2.includes('Senha#123'), 'credencial salva: .rdp com o usuário (sem a senha no arquivo)', rdp2);
+    ok((await p.evaluate(() => window.__copied)).includes('Senha#123'), 'credencial salva: senha copiada para colar no Windows App (⌘V)', JSON.stringify(await p.evaluate(() => window.__copied)));
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
   }
