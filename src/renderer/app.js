@@ -27,17 +27,70 @@ async function copyText(text) {
 }
 
 // ---------- navegação ----------
-function show(view) {
-  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+const TITLES = {
+  home: ['Home', 'Tudo o que você precisa, em um só lugar', 'home'],
+  conn: ['Servidores & Equipamentos', 'Grupos, servidores e credenciais', 'servers'],
+  infra: ['Ferramentas', 'Ferramentas de rede, sempre gratuitas', 'tools'],
+  term: ['Comandos', 'Comandos prontos para copiar', 'terminal'],
+  alerts: ['Alertas e histórico', 'O que mudou nos seus servidores', 'bell'],
+  tools: ['Configurações do sistema', 'Atalhos para as telas do sistema', 'settings'],
+  claude: ['Claude Code', 'Abrir ou instalar o Claude Code', 'claude'],
+};
+function show(view, focus) {
+  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view && (b.dataset.focus || '') === (focus || '')));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+  const t = TITLES[view] || TITLES.home;
+  $('#topTitle').textContent = focus === 'groups' ? 'Grupos / Empresas' : t[0]; $('#topSub').textContent = t[1];
+  const ico = $('#topIco'); ico.dataset.icon = focus === 'groups' ? 'groups' : t[2]; ico.innerHTML = ''; if (window.StellmaIcons) window.StellmaIcons.fill(ico.parentNode);
+  if (view === 'alerts' && window.stellmaStatus) window.stellmaStatus.renderAlerts();
+  if (focus === 'groups') setTimeout(() => { const t2 = $('#tree'); if (t2) t2.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 0);
+  else { $('main').scrollTop = 0; window.scrollTo(0, 0); }
 }
-$$('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
-$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto)));
+window.stellmaShow = show;
+$$('nav button[data-view]').forEach((b) => b.addEventListener('click', () => show(b.dataset.view, b.dataset.focus)));
+$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto, b.dataset.focus)));
+$('#bellBtn').addEventListener('click', () => show('alerts'));
+// Internet ligada/desligada no rodapé do menu
+function netState() { const on = navigator.onLine; $('#netDot').className = 'dot ' + (on ? 'ok' : 'bad'); $('#netState').textContent = on ? 'Conectado' : 'Sem internet'; }
+window.addEventListener('online', netState); window.addEventListener('offline', netState); netState();
+
+// Busca geral: servidor, IP ou ferramenta
+(function search() {
+  const input = $('#globalSearch'); const box = $('#searchResults');
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function results(q) {
+    const out = []; if (!q) return out;
+    const tools = (window.StellmaTools && window.StellmaTools.TOOLS) || [];
+    for (const [id, name, desc] of tools) if (norm(name + ' ' + desc).includes(q)) out.push({ kind: 'Ferramenta', label: name, sub: desc, go: () => window.stellmaTools.open(id) });
+    const data = window.stellmaConnections && window.stellmaConnections.data;
+    const filterTree = (v, focus) => { show('conn', focus); $('#treeSearch').value = v; $('#treeSearch').dispatchEvent(new Event('input')); };
+    if (data) for (const c of data.connections) if (norm([c.name, c.host].join(' ')).includes(q)) out.push({ kind: 'Servidor', label: c.name || c.host, sub: c.host, go: () => filterTree(c.host || c.name) });
+    if (data) for (const g of data.groups) if (norm(g.name).includes(q)) out.push({ kind: 'Grupo', label: g.name, sub: 'Grupo / empresa', go: () => filterTree(g.name, 'groups') });
+    return out.slice(0, 8);
+  }
+  function render() {
+    const r = results(norm(input.value.trim())); box.innerHTML = ''; box.hidden = !input.value.trim();
+    if (!r.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nada encontrado.'; box.appendChild(p); return; }
+    for (const it of r) {
+      const b = document.createElement('button'); b.type = 'button';
+      const k = document.createElement('small'); k.textContent = it.kind;
+      const l = document.createElement('strong'); l.textContent = it.label;
+      const sub = document.createElement('span'); sub.textContent = it.sub;
+      b.append(k, l, sub); b.onclick = () => { box.hidden = true; input.value = ''; it.go(); }; box.appendChild(b);
+    }
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const f = box.querySelector('button'); if (f) f.click(); }
+    if (e.key === 'Escape') { input.value = ''; box.hidden = true; }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.top-search')) box.hidden = true; });
+})();
 
 // ---------- início ----------
 async function loadInfo() {
   const r = await api.info(); if (r.ok) info = r;
-  $('#osBadge').textContent = `${info.platformName} · ${WEB ? 'versão web' : 'app desktop'}`;
+  $('#osBadge').textContent = `${WEB ? 'web' : 'desktop'} · ${info.platformName}`;
   const rows = [
     ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', WEB ? '' : info.hostname],
     ['Usuário', info.user], ['Navegador', info.browser], ['Processador', info.cpus], ['Memória', info.memory], ['Tela', info.screen],
@@ -47,23 +100,15 @@ async function loadInfo() {
   $('#sysGrid').innerHTML = '';
   for (const [k, v] of rows) {
     if (!v || !String(v).trim()) continue;
-    const d = document.createElement('div'); d.className = 'card stat';
+    const d = document.createElement('div'); d.className = 'stat';
     d.innerHTML = '<span></span><strong></strong>';
     d.children[0].textContent = k; d.children[1].textContent = v; $('#sysGrid').appendChild(d);
   }
   // IP público fica no painel (dashboard.js)
   if (WEB && !api.canDownload) $('#exportConns')?.remove();
   if (['win32', 'darwin'].includes(info.platform)) $('#cmdOs').value = info.platform;
-  buildTermButtons(); buildTools(); buildNetTools(); renderCmdLib(); renderInstall();
+  buildTermButtons(); buildTools(); renderCmdLib(); renderInstall();
 }
-async function addPublicIp() {
-  try {
-    const r = await api.publicIp(); if (!r.ok) return;
-    const d = document.createElement('div'); d.className = 'card stat';
-    d.innerHTML = '<span>IP público</span><strong></strong>'; d.children[1].textContent = r.ip; $('#sysGrid').appendChild(d);
-  } catch {}
-}
-
 $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
   const q = b.dataset.quick;
   if (q === 'terminal') return call(() => api.openTerminal({}));
@@ -236,40 +281,6 @@ if (!WEB) {
   $('#runForm').addEventListener('submit', (e) => { e.preventDefault(); const c = $('#runInput').value.trim(); if (c) runInto(c, $('#output')); });
   $('#stopRun').addEventListener('click', () => currentRun && api.kill(currentRun));
 }
-
-// ---------- rede ----------
-function buildNetTools() {
-  if (WEB && !api.canFetch) {
-    $('#netForm').remove();
-    $('#netOutput').outerHTML = '<p class="hint">Aqui no link os testes de rede ficam bloqueados pelo navegador. Use a aba <b>Comandos</b> (ping, DNS, teste de porta) ou abra o arquivo <code>stellma-web.html</code> no computador.</p>';
-    return;
-  }
-  const opts = WEB
-    ? [['dns', 'DNS (registros A)'], ['dns6', 'DNS (registros AAAA)'], ['mx', 'DNS (e-mail / MX)'], ['httpping', 'Latência HTTPS (4x)'], ['publicip', 'Meu IP público']]
-    : [['ping', 'Ping'], ['trace', 'Traceroute'], ['dns', 'DNS (nslookup)'], ['port', 'Testar porta (host:porta)'], ['ipconfig', 'Meus IPs / interfaces'], ['ports', 'Portas abertas nesta máquina']];
-  $('#netTool').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-}
-$('#netForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const tool = $('#netTool').value; const host = $('#netHost').value.trim(); const out = $('#netOutput');
-  if (!WEB) { const r = await call(() => api.netCommand(tool, host)); if (r?.ok) runInto(r.command, out); return; }
-  out.textContent = 'Rodando…\n';
-  try {
-    if (tool === 'publicip') { const r = await api.publicIp(); out.textContent = `IP público: ${r.ip}\n`; return; }
-    if (!host) { out.textContent = 'Informe um host.'; return; }
-    if (tool === 'httpping') {
-      const r = await api.httpPing(host); if (!r.ok) throw new Error(r.error);
-      const valid = r.times.filter((t) => t !== null);
-      out.textContent = r.times.map((t, i) => `#${i + 1}  ${t === null ? 'sem resposta' : t + ' ms'}`).join('\n') +
-        (valid.length ? `\n\nmédia ${Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)} ms` : '') +
-        '\n\n(Medido pelo navegador via HTTPS. Para ICMP/ping real, use a aba Comandos.)';
-      return;
-    }
-    const type = { dns: 'A', dns6: 'AAAA', mx: 'MX' }[tool];
-    const r = await api.dns(host, type); if (!r.ok) throw new Error(r.error);
-    out.textContent = r.answers.length ? r.answers.join('\n') : 'Nenhum registro encontrado.';
-  } catch (err) { out.textContent = 'Erro: ' + err.message; }
-});
 
 // ---------- configurações do sistema ----------
 const TOOL_LABELS = {

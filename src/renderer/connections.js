@@ -312,7 +312,9 @@
     const row = el('div', 'node server'); row.setAttribute('role', 'treeitem'); row.dataset.id = s.id;
     row.style.setProperty('--depth', depth);
     const main = el('div', 'node-main');
-    main.append(el('span', 'pill', (s.type || 'rdp').toUpperCase()));
+    const st = window.stellmaStatus ? window.stellmaStatus.of(s.id) : null;
+    const dot = el('span', 'dot ' + (st ? st.state : 'unknown')); dot.title = st ? window.stellmaStatus.label(st.state) + ' · ' + new Date(st.at).toLocaleString('pt-BR') : 'Não verificado';
+    main.append(dot, el('span', 'pill', (s.type || 'rdp').toUpperCase()));
     const meta = el('div', 'meta');
     meta.append(el('strong', '', s.name || s.host));
     meta.append(el('small', '', `${s.host}${s.port ? ':' + s.port : ''}`));
@@ -376,6 +378,7 @@
     if (!tree.children.length) tree.append(el('p', 'muted', q ? 'Nada encontrado.' : 'Nenhum grupo ainda. Toque em "+ Novo grupo" (ex.: Grupo GTO) e depois no + do grupo para adicionar servidores.'));
     renderCreds();
     if (window.stellmaDashboard) window.stellmaDashboard.renderRecent();
+    if (window.stellmaStatus) window.stellmaStatus.render();
   }
   $('#treeSearch').addEventListener('input', render);
   function renderCreds() {
@@ -428,6 +431,6 @@
     e.target.value = '';
   });
 
-  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load, connect: (s) => connectServer(s) };
+  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load, connect: (s) => connectServer(s), rerender: () => render() };
   load();
 })();

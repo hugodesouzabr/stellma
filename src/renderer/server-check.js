@@ -42,11 +42,17 @@
     `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iex (([IO.File]::ReadAllText($env:STELLMA_SELF) -split ('#=P'+'S=#'), 2)[1])"\r\n` +
     `pause\r\nexit /b\r\n#=PS=#\r\n${testScript(host, ports)}\r\n`;
   const testUri = (host, ports) => `stellma:test?h=${host}&p=${ports.join(',')}`;
+  // .bat só de ping ou só de traceroute (ferramentas Ping e Traceroute)
+  const simpleBat = (only, host) => `@echo off\r\ntitle StellMa - ${only === 'trace' ? 'rota' : 'ping'} de ${host}\r\n` +
+    (only === 'trace' ? `tracert -d -h 30 ${host}` : `ping -n 4 ${host}`) + `\r\npause\r\n`;
 
   // Comandos prontos para copiar, por sistema
-  function commands(platform, host, ports) {
-    if (platform === 'win32') return [`ping -n 4 ${host}`, ...ports.map((p) => `Test-NetConnection ${host} -Port ${p}`)];
-    return [`ping -c 4 ${host}`, ...ports.map((p) => `nc -vz -w 3 ${host} ${p}`)];
+  function commands(platform, host, ports, only) {
+    const win = platform === 'win32';
+    if (only === 'trace') return [win ? `tracert -d ${host}` : `traceroute -n ${host}`];
+    const ping = win ? `ping -n 4 ${host}` : `ping -c 4 ${host}`;
+    const tcp = ports.map((p) => (win ? `Test-NetConnection ${host} -Port ${p}` : `nc -vz -w 3 ${host} ${p}`));
+    return only === 'ping' ? [ping] : only === 'ports' ? tcp : [ping, ...tcp];
   }
 
   // Portas web: o navegador consegue saber se responde (qualquer resposta = aberta)
@@ -61,39 +67,51 @@
     const api = window.stellma; const platform = api.platform;
     const host = String(s.host || '').replace(/^\[|\]$/g, '');
     if (!HOST_RE.test(host)) { box.textContent = 'Este endereço não pode ser testado aqui.'; return; }
-    const ports = portsOf(s);
+    const only = opts.only || '';
+    const ports = only === 'ping' || only === 'trace' ? [] : portsOf(s);
     box.innerHTML = '';
-    const title = document.createElement('strong'); title.textContent = `Teste de ${s.name || host} (${host})`; box.appendChild(title);
+    const title = document.createElement('strong'); title.textContent = `${only === 'trace' ? 'Rota até' : only === 'ping' ? 'Ping de' : 'Teste de'} ${s.name && s.name !== host ? s.name + ' (' + host + ')' : host}`; box.appendChild(title);
     const list = document.createElement('div'); list.className = 'check-list'; box.appendChild(list);
     const line = (label, text, cls = '') => { const d = document.createElement('div'); d.className = 'check-row ' + cls; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('b'); b.textContent = text; d.append(a, b); list.appendChild(d); return b; };
 
-    const native = platform === 'win32' && api.mode === 'web' && api.winDirect && api.winDirect.canTest && api.winDirect.canTest();
+    const mobile = platform === 'ios' || platform === 'android';
+    const native = !only || only === 'ports' ? platform === 'win32' && api.mode === 'web' && api.winDirect && api.winDirect.canTest && api.winDirect.canTest() : false;
+    const webResults = [];
     if (native) {
       const a = document.createElement('a'); a.href = testUri(host, ports); a.rel = 'noopener';
       document.body.appendChild(a); a.click(); a.remove();
-      line('Ping e portas ' + ports.join(', '), 'abrindo o teste numa janela do PowerShell…');
+      line((only === 'ports' ? 'Portas ' : 'Ping e portas ') + ports.join(', '), 'abrindo o teste numa janela do PowerShell…');
     } else {
-      line('Ping', platform === 'ios' || platform === 'android' ? 'o celular não faz ping pelo navegador' : 'use o botão abaixo (o navegador não faz ping)');
+      if (only === 'trace') line('Rota (traceroute)', mobile ? 'o celular não faz traceroute pelo navegador' : 'use o botão abaixo (o navegador não faz traceroute)');
+      else if (only !== 'ports') line('Ping', mobile ? 'o celular não faz ping pelo navegador' : 'use o botão abaixo (o navegador não faz ping)');
+      // Do site seguro (https) o navegador bloqueia http://: só testa as portas https
+      const secure = typeof location !== 'undefined' && location.protocol === 'https:';
       for (const p of ports) {
-        const b = line(`Porta ${p}`, WEB_PORTS[p] ? 'testando…' : 'o navegador não testa esta porta');
-        if (WEB_PORTS[p] && api.canFetch !== false) probeWeb(host, p).then((r) => { b.textContent = r.open ? `responde (${r.ms} ms)` : 'não respondeu'; b.parentNode.classList.add(r.open ? 'ok' : 'bad'); });
+        const web = WEB_PORTS[p] && !(secure && WEB_PORTS[p] === 'http') && api.canFetch !== false;
+        const b = line(`Porta ${p}`, web ? 'testando…' : 'o navegador não testa esta porta');
+        if (web) webResults.push(probeWeb(host, p).then((r) => { b.textContent = r.open ? `responde (${r.ms} ms)` : 'não respondeu'; b.parentNode.classList.add(r.open ? 'ok' : 'bad'); return r.open; }));
       }
     }
+    if (webResults.length && s.id && root.stellmaStatus) Promise.all(webResults).then((rs) => root.stellmaStatus.record(s, rs.every(Boolean) ? 'online' : rs.some(Boolean) ? 'alert' : 'unknown', rs.every(Boolean) ? 'Servidor respondeu' : rs.some(Boolean) ? 'Alguma porta não respondeu' : ''));
     const acts = document.createElement('div'); acts.className = 'actions'; acts.style.marginTop = '8px';
     const add = (t, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = cls; b.onclick = fn; acts.appendChild(b); return b; };
     if (platform === 'win32' && api.canDownload !== false && !native) {
-      add('Testar ping e portas (.bat)', () => { api.download(`teste-${host}.bat`, batFile(host, ports), 'application/x-bat'); }, 'primary');
+      if (only === 'ping' || only === 'trace') add(only === 'trace' ? 'Traçar rota (.bat)' : 'Pingar (.bat)', () => { api.download(`${only === 'trace' ? 'rota' : 'ping'}-${host}.bat`, simpleBat(only, host), 'application/x-bat'); }, 'primary');
+      else add(only === 'ports' ? 'Testar portas (.bat)' : 'Testar ping e portas (.bat)', () => { api.download(`teste-${host}.bat`, batFile(host, ports), 'application/x-bat'); }, 'primary');
     }
-    add('Copiar comandos', () => (api.copy ? api.copy(commands(platform, host, ports).join('\n')) : navigator.clipboard.writeText(commands(platform, host, ports).join('\n'))));
+    const cmds = commands(platform, host, ports, only).join('\n');
+    add('Copiar comandos', () => (api.copy ? api.copy(cmds) : navigator.clipboard.writeText(cmds)));
     box.appendChild(acts);
     const hint = document.createElement('p'); hint.className = 'hint';
     hint.textContent = native ? 'A janela mostra o ping de verdade e cada porta em verde (aberta) ou vermelho (fechada ou bloqueada).'
+      : only === 'trace' ? (platform === 'win32' ? 'O .bat mostra cada salto da rota até o destino.' : 'Cole o comando no Terminal para ver cada salto da rota.')
+      : only === 'ping' ? (platform === 'win32' ? 'O .bat faz o ping de verdade (ICMP).' : mobile ? 'Para o ping de verdade, use o comando num computador.' : 'Cole o comando no Terminal para o ping de verdade (ICMP).')
       : platform === 'win32' ? 'O .bat faz o ping de verdade e testa cada porta. Com o "Conectar direto" ativado, o Testar abre o resultado direto, sem baixar nada.'
-      : 'O navegador só consegue testar portas web (80, 443, 8080, 8443). Para ping e as outras portas, cole os comandos no Terminal.';
+      : 'O navegador só consegue testar portas web (443, 8443 e, fora do site seguro, 80 e 8080). Para ping e as outras portas, cole os comandos no Terminal.';
     box.appendChild(hint);
     return { ports, native };
   }
 
-  const api = { portsOf, parsePorts, testScript, batFile, testUri, commands, run, HOST_RE };
+  const api = { portsOf, parsePorts, testScript, batFile, simpleBat, testUri, commands, run, HOST_RE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaCheck = api;
 })(typeof window !== 'undefined' ? window : globalThis);

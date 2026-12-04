@@ -14,7 +14,8 @@
     "build:web": "node scripts/build-web.js",
     "test": "node tests/run-tests.js",
     "test:windows": "node tests/windows-web-tests.js",
-    "test:dashboard": "node tests/dashboard-tests.js"
+    "test:dashboard": "node tests/dashboard-tests.js",
+    "test:infra": "node tests/infra-tests.js"
   },
   "build": {
     "appId": "com.stellma.desktop",

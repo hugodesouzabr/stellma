@@ -61,7 +61,7 @@ function serve() {
     const clip = () => p.evaluate(() => navigator.clipboard.readText());
     const download = async (action) => { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), action()]); return { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') }; };
 
-    ok((await p.textContent('#osBadge')).includes('Windows · versão web'), 'detecta Windows');
+    ok((await p.textContent('#osBadge')).includes('web · Windows'), 'detecta Windows');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
 
     // Configurações do Windows por link

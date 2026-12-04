@@ -93,12 +93,15 @@
   const HIST = 'stellma.speedHistory';
   const history = () => { try { return JSON.parse(localStorage.getItem(HIST) || '[]'); } catch { return []; } };
   function renderHistory() {
-    const h = history(); const el = $('#dashHist'); el.innerHTML = '';
-    if (!h.length) { el.textContent = 'Nenhuma medição ainda.'; return; }
-    for (const r of h.slice(0, 5)) {
-      const d = document.createElement('div'); d.className = 'dash-hist-row';
-      d.textContent = `${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}  ·  ↓ ${fmtMbps(r.down)}  ↑ ${fmtMbps(r.up)}  ·  ${fmtMs(r.ping)}`;
-      el.appendChild(d);
+    const h = history();
+    for (const [sel, n] of [['#dashHist', 5], ['#speedHistAll', 20]]) {
+      const el = $(sel); if (!el) continue; el.innerHTML = '';
+      if (!h.length) { el.textContent = 'Nenhuma medição ainda.'; continue; }
+      for (const r of h.slice(0, n)) {
+        const d = document.createElement('div'); d.className = 'dash-hist-row';
+        d.textContent = `${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}  ·  ↓ ${fmtMbps(r.down)}  ↑ ${fmtMbps(r.up)}  ·  ${fmtMs(r.ping)}${r.jitter != null ? ' ± ' + Math.round(r.jitter) : ''}`;
+        el.appendChild(d);
+      }
     }
   }
   let testing = false;
@@ -158,7 +161,7 @@
   }
 
   // ---------- montar ----------
-  window.stellmaDashboard = { noteRecent, renderRecent, runPing, runSpeed };
+  window.stellmaDashboard = { noteRecent, renderRecent, renderHistory, runPing, runSpeed };
   renderOnline(); renderHistory(); setTimeout(renderRecent, 0);
   window.addEventListener('online', () => { renderOnline(); runPing(); });
   window.addEventListener('offline', renderOnline);
