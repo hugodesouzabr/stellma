@@ -107,9 +107,16 @@
   const WD = 'stellma.winDirect';
   const winDirect = {
     available: platform === 'win32' && !embedded,
-    enabled: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '1'; } catch { return false; } },
-    enable: () => { download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(), 'application/x-bat'); try { localStorage.setItem(WD, '1'); } catch {} },
-    disable: () => { download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); } catch {} },
+    // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
+    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    needsUpdate: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '1'; } catch { return false; } },
+    key: () => { try { return localStorage.getItem(WD) === '2' ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
+    enable: () => {
+      const key = window.StellmaWinDirect.newKey();
+      download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(key), 'application/x-bat');
+      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, '2'); } catch {}
+    },
+    disable: () => { download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
   };
   window.stellma = {
     mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
@@ -169,8 +176,10 @@
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       if (platform === 'win32' && winDirect.enabled()) {
         // Ativado neste PC: abre o mstsc direto pelo link stellma: (o navegador só pergunta "Abrir?")
-        openUri(window.StellmaWinDirect.uri(fileText));
-        return ok({ direct: true, hint: `Abrindo a Área de Trabalho Remota → ${name || host}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
+        const key = winDirect.key();
+        const secret = opts.password && key ? await window.StellmaWinDirect.sealPassword(key, opts.password, host + (port ? ':' + port : '')) : '';
+        openUri(window.StellmaWinDirect.uri(fileText, secret));
+        return ok({ direct: true, withPassword: !!secret, hint: `${secret ? 'Entrando' : 'Abrindo a Área de Trabalho Remota'} → ${name || host}${secret ? ' com a senha salva' : ''}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
           file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' } });
       }
       download(file, fileText, 'application/x-rdp');

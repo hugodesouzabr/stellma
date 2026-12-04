@@ -314,8 +314,11 @@ function renderWinDirect() {
   const acts = $('#winDirectActions'); acts.innerHTML = '';
   const add = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.onclick = fn; acts.appendChild(b); };
   const help = $('#winDirectHelp');
-  if (wd.enabled()) {
-    $('#winDirectMsg').textContent = 'Conectar abre a Área de Trabalho Remota (mstsc) direto neste PC, sem baixar arquivo.';
+  if (wd.needsUpdate && wd.needsUpdate()) {
+    $('#winDirectMsg').textContent = 'Atualize a ativação para o Conectar entrar direto com a senha salva, sem pedir senha.';
+    add('Atualizar ativação', () => { wd.enable(); renderWinDirect(); showSetupHelp(); }, 'primary');
+  } else if (wd.enabled()) {
+    $('#winDirectMsg').textContent = 'Conectar abre a Área de Trabalho Remota (mstsc) direto neste PC, já com a senha salva, sem baixar arquivo.';
     add('Baixar a ativação de novo', () => { wd.enable(); showSetupHelp(); });
     add('Desativar', () => { wd.disable(); renderWinDirect(); help.hidden = false; help.textContent = 'Abra o arquivo desativar-stellma.cmd que baixou (dois cliques). O Conectar volta a baixar o arquivo .rdp.'; }, 'ghost');
   } else {

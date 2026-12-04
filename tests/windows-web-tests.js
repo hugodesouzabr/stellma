@@ -111,8 +111,19 @@ function serve() {
     const nDown = { n: 0 }; p.on('download', () => nDown.n++);
     await p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'); await p.waitForTimeout(400);
     const link = await p.evaluate(() => window.__opened.slice(-1)[0]);
-    ok(/^stellma:rdp\?d=[A-Za-z0-9_-]+$/.test(link || ''), 'Conectar abre o link stellma: (mstsc direto)', link);
-    const decoded = link ? Buffer.from(link.split('d=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8') : '';
+    ok(/^stellma:rdp\?d=[A-Za-z0-9_-]+&s=[A-Za-z0-9_-]+$/.test(link || ''), 'Conectar abre o link stellma: (mstsc direto, com a senha criptografada)', link);
+    const part = (k) => Buffer.from(new URL(link.replace('stellma:rdp', 'http://x/')).searchParams.get(k).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    const decoded = link ? part('d').toString('utf8') : '';
+    ok(!link.includes('S3nha') && !Buffer.from(link).toString('base64').includes(Buffer.from('S3nha').toString('base64')), 'a senha não aparece aberta no link');
+    // Abre o envelope com a chave deste PC (a mesma que a ativação levou para o Windows)
+    const keyB64 = await p.evaluate(() => localStorage.getItem('stellma.winDirect.key'));
+    const setupText = f.text;
+    ok(keyB64 && setupText.includes(keyB64), 'a ativação leva a chave deste PC');
+    const nc = require('crypto'); const key = Buffer.from(keyB64, 'base64'); const raw = part('s');
+    const iv = raw.subarray(0, 16), ct = raw.subarray(16, raw.length - 32), mac = raw.subarray(raw.length - 32);
+    ok(nc.createHmac('sha256', key.subarray(32)).update(Buffer.concat([iv, ct])).digest().equals(mac), 'assinatura (HMAC) confere');
+    const dc = nc.createDecipheriv('aes-256-cbc', key.subarray(0, 32), iv); const env = JSON.parse(Buffer.concat([dc.update(ct), dc.final()]).toString('utf8'));
+    ok(env.p === 'S3nha forte!' && env.h === '10.1.2.1' && Math.abs(Date.now() - env.t) < 60000, 'envelope leva a senha certa, o servidor e a hora', JSON.stringify({ h: env.h }));
     ok(decoded.includes('full address:s:10.1.2.1') && decoded.includes('username:s:EMPRESA\\hugo') && decoded.includes('prompt for credentials:i:0') && !decoded.includes('S3nha'), 'o link leva servidor, usuário e opções, sem a senha');
     ok(nDown.n === 0, 'não baixa arquivo');
     f = await download(() => p.click('#listHint button.save-file'));

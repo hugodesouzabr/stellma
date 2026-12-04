@@ -137,8 +137,15 @@
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
   // ---------- conectar ----------
+  // Windows com o Conectar direto ativado: a senha do cofre vai criptografada para o Windows e o mstsc entra direto
+  const winDirectPassword = (s) => api.mode === 'web' && api.winDirect && api.winDirect.key && api.winDirect.key() && (s.type || 'rdp') === 'rdp';
+  function connectWithPassword(s, cred, box) {
+    const go = () => connect({ ...s, user: fullUser(cred), password: plain.get(cred.id) }, box);
+    return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
+  }
   async function connectServer(s) {
     const cred = effectiveCred(s);
+    if (cred && cred.secret && winDirectPassword(s)) return connectWithPassword(s, cred, $('#listHint'));
     const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached); // copia no mesmo toque, antes de abrir o app
     const box = $('#listHint');
@@ -214,7 +221,13 @@
   });
   $('#connectFromForm').onclick = async () => {
     const s = readServer(); if (!validServer(s)) return;
-    const cred = effectiveCred(s); const cached = cred && cred.secret && plain.get(cred.id);
+    const cred = effectiveCred(s);
+    if (cred && cred.secret && winDirectPassword(s)) {
+      const r = await connectWithPassword(s, cred, $('#connHint'));
+      if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }
+      return;
+    }
+    const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached);
     const r = await connect({ ...s, user: fullUser(cred) }, $('#connHint')); // abre no mesmo toque
     if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); if (cached) toast('Salvo. Senha copiada: cole quando o app pedir.'); }

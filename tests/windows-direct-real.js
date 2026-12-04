@@ -21,9 +21,13 @@ const b64url = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '
 
 (async () => {
   console.log('\n1. Ativação');
-  const r = runCmd(wd.setupCmd(), 'ativar-stellma.cmd');
+  const KEY = wd.newKey();
+  const r = runCmd(wd.setupCmd(KEY), 'ativar-stellma.cmd');
   ok(/Pronto!/.test(r.stdout), 'ativar-stellma.cmd termina com "Pronto!"', r.stdout + r.stderr);
   ok(fs.existsSync(ps1), 'script abrir-rdp.ps1 gravado em %LOCALAPPDATA%\\StellMa');
+  ok(fs.existsSync(path.join(path.dirname(ps1), 'chave.bin')) && !fs.readFileSync(path.join(path.dirname(ps1), 'chave.bin')).toString('base64').includes(KEY.slice(0, 20)), 'chave deste PC guardada protegida (DPAPI)');
+  ok(fs.existsSync(path.join(path.dirname(ps1), 'credencial.dll')), 'componente do Gerenciador de Credenciais criado');
+  ok(!fs.existsSync(path.join(tmp, 'ativar-stellma.cmd')), 'o arquivo de ativação se apaga depois de rodar');
   const reg = spawnSync('reg', ['query', 'HKCU\\Software\\Classes\\stellma\\shell\\open\\command', '/ve'], { encoding: 'utf8' }).stdout;
   ok(reg.includes('abrir-rdp.ps1') && reg.includes('"%1"') && reg.includes('-File'), 'link stellma: registrado só para o usuário', reg);
   ok(spawnSync('reg', ['query', 'HKCU\\Software\\Classes\\stellma', '/v', 'URL Protocol']).status === 0, 'marcado como protocolo de URL');
@@ -39,6 +43,30 @@ const b64url = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '
   await sleep(2500);
   ok(mstscPids().length > 0, 'o mstsc abriu');
   killMstsc();
+
+  console.log('\n2b. Senha salva: entra direto (Gerenciador de Credenciais)');
+  const credOf = (t) => spawnSync('cmdkey', ['/list:' + t], { encoding: 'utf8' }).stdout;
+  spawnSync('cmdkey', ['/delete:TERMSRV/127.0.0.5']);
+  const t5 = buildRdpFile({ host: '127.0.0.5', user: 'EMPRESA\\teste', promptCredentials: false });
+  h = handler(wd.uri(t5, await wd.sealPassword(KEY, 'S3nha "forte" & 100%', '127.0.0.5')));
+  ok(h.status === 0, 'aceita a senha criptografada', h.stderr);
+  const c5 = credOf('TERMSRV/127.0.0.5');
+  ok(/TERMSRV\/127\.0\.0\.5/i.test(c5) && /EMPRESA\\teste/i.test(c5), 'senha gravada no Gerenciador de Credenciais (TERMSRV/127.0.0.5)', c5);
+  const r5 = fs.readFileSync(path.join(rdpDir, '127.0.0.5.rdp'), 'utf16le');
+  ok(!r5.includes('S3nha') && r5.includes('prompt for credentials:i:0'), 'a senha não vai para o .rdp');
+  await sleep(2000); ok(mstscPids().length > 0, 'o mstsc abriu'); killMstsc();
+  spawnSync('cmdkey', ['/delete:TERMSRV/127.0.0.6']);
+  const t6 = buildRdpFile({ host: '127.0.0.6', user: 'teste', promptCredentials: false });
+  const good = await wd.sealPassword(KEY, 'x', '127.0.0.6');
+  const bad = good.slice(0, -4) + (good.slice(-4) === 'AAAA' ? 'BBBB' : 'AAAA');
+  ok(handler(wd.uri(t6, bad)).status === 2, 'recusa senha com assinatura errada (link alterado)');
+  ok(handler(wd.uri(t6, await wd.sealPassword(KEY, 'x', '127.0.0.7'))).status === 3, 'recusa senha feita para outro servidor');
+  const realNow = Date.now; Date.now = () => realNow() - 10 * 60000; const old = await wd.sealPassword(KEY, 'x', '127.0.0.6'); Date.now = realNow;
+  ok(handler(wd.uri(t6, old)).status === 3, 'recusa link antigo (mais de 2 minutos)');
+  ok(handler(wd.uri(t6, await wd.sealPassword(wd.newKey(), 'x', '127.0.0.6'))).status === 2, 'recusa senha criptografada com outra chave (outro site)');
+  ok(!/TERMSRV\/127\.0\.0\.6/i.test(credOf('TERMSRV/127.0.0.6')), 'nenhuma senha gravada nesses casos');
+  spawnSync('cmdkey', ['/delete:TERMSRV/127.0.0.5']);
+  await sleep(500); killMstsc();
 
   console.log('\n3. Links maliciosos são recusados');
   const before = fs.readdirSync(rdpDir).length;
