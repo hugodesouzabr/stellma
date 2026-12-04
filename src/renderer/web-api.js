@@ -38,6 +38,19 @@
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // iPhone: se o Windows App não estiver instalado, o link rdp:// não sai da página; aí abre a App Store nele.
+  const APP_STORE_WINDOWS_APP = 'itms-apps://apps.apple.com/app/id714464092';
+  function storeFallback(ms = 2500) {
+    let left = false;
+    const leave = () => { left = true; };
+    const vis = () => { if (document.hidden) left = true; };
+    window.addEventListener('pagehide', leave, { once: true }); window.addEventListener('blur', leave, { once: true });
+    document.addEventListener('visibilitychange', vis);
+    setTimeout(() => {
+      window.removeEventListener('pagehide', leave); window.removeEventListener('blur', leave); document.removeEventListener('visibilitychange', vis);
+      if (!left && !document.hidden) openUri(APP_STORE_WINDOWS_APP);
+    }, ms);
+  }
   // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
   const SAVED = 'stellma.savedInApp';
   function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
@@ -85,7 +98,7 @@
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP,
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -125,6 +138,7 @@
             hint: 'Toque em "Baixar" no aviso do Safari. Depois abra o app Arquivos › Transferências e toque no arquivo: ele abre no Windows App.' });
         }
         openUri(uri);
+        if (platform === 'ios' && !embedded) storeFallback();
         const variants = [];
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }

@@ -61,7 +61,7 @@ const CAPTURE = () => {
       window.__files.push(rec); window.__events.push({ kind: 'file', rec });
       fetch(a.href).then((r) => r.text()).then((t) => { rec.text = t; });
     }
-    if (a && /^(rdp|ssh|vnc|ms-|x-apple)/i.test(a.getAttribute('href') || '')) {
+    if (a && /^(rdp|ssh|vnc|ms-|x-apple|itms-apps)/i.test(a.getAttribute('href') || '')) {
       e.preventDefault(); window.__events.push({ kind: 'link', href: a.getAttribute('href') });
       window.__opened.push({ href: a.getAttribute('href'), protocol: a.protocol, target: a.target, activation: navigator.userActivation ? navigator.userActivation.isActive : null });
     }
@@ -156,6 +156,7 @@ async function rotateIfAsked(p) {
       ok(fr && fr.activation !== false, 'download acontece dentro do toque do usuário');
       ok((await f.locator('#connHint ol.steps li').count()) === 3, 'mostra os 3 passos curtos');
       ok((await f.getAttribute('#connHint a.open-files', 'href')) === 'shareddocuments://', 'botão abre o app Arquivos');
+      ok((await f.getAttribute('#connHint a.store', 'href')) === 'itms-apps://apps.apple.com/app/id714464092', 'botão "Não tenho o Windows App" leva à App Store');
       const [dlBtn] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connHint button.save-again')]);
       ok(!!dlBtn && /\.rdp$/.test(dlBtn.suggestedFilename()), 'botão "Baixar para o Windows App" baixa o .rdp');
       // sem confirmar, o próximo Conectar baixa de novo (não finge que salvou)
@@ -175,6 +176,13 @@ async function rotateIfAsked(p) {
       const op = await f.evaluate(() => window.__opened);
       ok(op.length === 1 && op[0].protocol === 'rdp:' && parseRdp(op[0].href).username === 'hugo' && parseRdp(op[0].href).domain === 'EMPRESA', '"Abrir por link" abre o rdp: com usuário e domínio', JSON.stringify(op));
       ok(op[0] && op[0].activation !== false, 'link aberto dentro do toque');
+      await p.waitForTimeout(2900);
+      const op2 = await f.evaluate(() => window.__opened);
+      ok(op2.length === 2 && op2[1].href === 'itms-apps://apps.apple.com/app/id714464092', 'sem Windows App instalado: abre a App Store no Windows App', JSON.stringify(op2.map((o) => o.href)));
+      await f.evaluate(() => window.stellma.openRdp({ host: '10.0.0.5', user: 'hugo', viaLink: true })); await p.waitForTimeout(200);
+      await f.evaluate(() => window.dispatchEvent(new Event('blur'))); await p.waitForTimeout(2900);
+      ok((await f.evaluate(() => window.__opened)).length === 3, 'com o Windows App aberto: não manda para a App Store');
+
       // mudar uma opção pede salvar de novo
       await f.selectOption('#serverForm select[name=resolution]', 'full').catch(() => {});
       const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connectFromForm')]);
