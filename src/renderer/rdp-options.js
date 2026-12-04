@@ -43,6 +43,17 @@
     return kv;
   }
 
-  const api = { RESOLUTIONS, DEFAULTS, buildRdpFile, uriExtras };
+  // iPhone/iPad: arquivo enxuto, igual a um PC criado à mão no Windows App (sem ajustes de tela,
+  // que fazem o app abrir em pé). Só endereço, usuário e o que o iOS usa (som e gateway).
+  function buildRdpMobile(o) {
+    o = { ...DEFAULTS, ...o };
+    const L = [`full address:s:${o.host}${o.port ? ':' + o.port : ''}`];
+    if (o.user) L.push(`username:s:${o.user}`);
+    if (o.audio && o.audio !== 'local') L.push(`audiomode:i:${{ remote: 1, off: 2 }[o.audio]}`);
+    if (o.gateway) L.push(`gatewayhostname:s:${o.gateway}`, 'gatewayusagemethod:i:1');
+    return L.join('\r\n') + '\r\n';
+  }
+
+  const api = { RESOLUTIONS, DEFAULTS, buildRdpFile, buildRdpMobile, uriExtras };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaRdp = api;
 })(typeof window !== 'undefined' ? window : globalThis);

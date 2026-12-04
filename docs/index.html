@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="StellMa">
   
   <title>StellMa</title>
+  <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "https://www.icloud.com/shortcuts/7ce7c8e790cd45d1ae82c741d3d053cc" };</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -458,7 +459,18 @@ body.sheet-open { overflow: hidden; }
     return kv;
   }
 
-  const api = { RESOLUTIONS, DEFAULTS, buildRdpFile, uriExtras };
+  // iPhone/iPad: arquivo enxuto, igual a um PC criado à mão no Windows App (sem ajustes de tela,
+  // que fazem o app abrir em pé). Só endereço, usuário e o que o iOS usa (som e gateway).
+  function buildRdpMobile(o) {
+    o = { ...DEFAULTS, ...o };
+    const L = [`full address:s:${o.host}${o.port ? ':' + o.port : ''}`];
+    if (o.user) L.push(`username:s:${o.user}`);
+    if (o.audio && o.audio !== 'local') L.push(`audiomode:i:${{ remote: 1, off: 2 }[o.audio]}`);
+    if (o.gateway) L.push(`gatewayhostname:s:${o.gateway}`, 'gatewayusagemethod:i:1');
+    return L.join('\r\n') + '\r\n';
+  }
+
+  const api = { RESOLUTIONS, DEFAULTS, buildRdpFile, buildRdpMobile, uriExtras };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaRdp = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -604,12 +616,12 @@ body.sheet-open { overflow: hidden; }
           const base = { uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : '') };
           // Atalho do iPhone: recebe o .rdp e abre direto no Windows App (sem escolher app, sem app Arquivos)
           if (!opts.noShortcut && shortcutReady()) {
-            openUri(shortcutRunUrl(fileText));
+            openUri(shortcutRunUrl(window.StellmaRdp.buildRdpMobile(opts)));
             return ok({ ...base, viaShortcut: true, hint: `Abrindo "${pc}" no Windows App…` });
           }
           if (!opts.noShortcut && IOS_SHORTCUT.install) {
             openUri(IOS_SHORTCUT.install); setShortcutReady(true);
-            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: toque em "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
+            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: confirme "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
           }
           if (!opts.resave && savedInApp().includes(key)) {
             return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
@@ -899,7 +911,7 @@ function shortcutActions(c, box, r) {
   const a = (cls, label, href) => { const x = document.createElement('a'); x.className = 'button ' + cls; x.textContent = label; x.href = href; return add(x); };
   b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => openConnection(c, box));
   if (api.shortcut.install) a('install-shortcut', 'Instalar o atalho', api.shortcut.install);
-  b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
+  if (!api.shortcut.install) b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
   a('store', 'Não tenho o Windows App (App Store)', api.appStoreUrl);
   box.appendChild(wrap);
   box.hidden = false;
@@ -1288,10 +1300,12 @@ loadInfo();
     const r = await connect({ ...s, user: fullUser(cred) }, $('#connHint')); // abre no mesmo toque
     if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); if (cached) toast('Salvo. Senha copiada: cole quando o app pedir.'); }
   };
-  $('#dupServer').onclick = async () => {
-    const s = readServer(); const copy = { ...s, id: uid(), name: s.name + ' (cópia)' };
-    data.connections.push(copy); await save(); openServer(copy); toast('Servidor duplicado');
-  };
+  // Cópia com todas as opções; abre a cópia para trocar nome/IP
+  async function duplicateServer(s) {
+    const copy = { ...s, id: uid(), name: (s.name || s.host) + ' (cópia)' };
+    data.connections.push(copy); await save(); openServer(copy); toast('Servidor duplicado: troque o IP e salve');
+  }
+  $('#dupServer').onclick = () => duplicateServer(readServer());
 
   // ---------- formulário do grupo ----------
   const gf = $('#groupForm');
@@ -1377,6 +1391,7 @@ loadInfo();
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
     acts.append(btn('Editar', () => openServer(s)));
+    acts.append(btn('Duplicar', () => duplicateServer(s)));
     acts.append(removeBtn('✕', async () => { data.connections = data.connections.filter((x) => x.id !== s.id); await save(); }, 'Remover servidor'));
     row.append(main, acts);
     return row;
