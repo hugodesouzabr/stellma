@@ -235,6 +235,9 @@ async function rotateIfAsked(p) {
     ok((await p.textContent('#osBadge')).includes('iPhone'), 'abre e detecta iPhone');
     ok(await p.evaluate(() => !window.stellma.embedded), 'roda fora da moldura (links de app liberados)');
     const manifest = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+    const ver = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'version.json'), 'utf8')).v;
+    ok(await p.evaluate((v) => window.STELLMA_VERSION === v, ver) && (await p.textContent('#appVersion')) === 'v' + ver, 'mostra a versão publicada (' + ver + ')');
+    ok(!p.url().includes('?v='), 'versão em dia: não recarrega');
     ok(manifest.name === 'StellMa' && (await p.title()) === 'StellMa' && (await p.textContent('.app-name')) === 'StellMa' && manifest.display === 'standalone', 'nome StellMa no título, na marca e na Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
@@ -246,6 +249,7 @@ async function rotateIfAsked(p) {
     await p.tap('#connectFromForm'); await p.waitForTimeout(300);
     ok(await p.isVisible('#rotate') && (await p.evaluate(() => window.__opened)).length === 1, '1ª conexão do servidor com o celular em pé: pede para virar e ainda não abre');
     ok(!(await p.isVisible('#rotateAnyway')) && await p.isVisible('#rotateCancel'), 'só dá para virar ou cancelar (sem "abrir na vertical")');
+    ok(await p.evaluate(() => { const m = getComputedStyle(document.querySelector('.rotate-card')).transform; const a = new DOMMatrix(m); return Math.abs(a.a) < 0.01 && Math.abs(Math.abs(a.b) - 1) < 0.01; }), 'em pé, a tela já aparece deitada (girada 90°), obrigando a virar');
     await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(800);
     o4 = await p.evaluate(() => window.__opened);
     ok(!(await p.isVisible('#rotate')), 'ao virar, a tela some sozinha');
@@ -264,6 +268,18 @@ async function rotateIfAsked(p) {
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('stellma.landscapeDone')).join(',')) === '10.0.0.5:3389,10.1.10.9:3389', 'lembra os servidores já abertos na horizontal');
     await p.setViewportSize({ width: 390, height: 844 });
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
+    await ctx.close();
+  }
+
+  // ---------- 4a. Versão antiga em cache recarrega sozinha ----------
+  console.log('\n4a. iPhone com a página antiga em cache');
+  {
+    const ctx = await b.newContext({ ...devices['iPhone 13'] });
+    const p = await ctx.newPage(); let hits = 0;
+    await p.route('**/version.json*', (r) => { hits++; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ v: 'nova123' }) }); });
+    await p.goto(base + '/site/'); await p.waitForTimeout(1500);
+    ok(p.url().includes('?v=nova123'), 'havendo versão nova, recarrega sozinha buscando a nova', p.url());
+    ok(hits === 2 && await p.evaluate(() => !!window.stellma), 'recarrega uma vez só (sem ficar em ciclo)', 'consultas: ' + hits);
     await ctx.close();
   }
 
