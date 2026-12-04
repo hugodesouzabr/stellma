@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Stellma">
+  <meta name="apple-mobile-web-app-title" content="StellMa">
   
-  <title>Stellma</title>
+  <title>StellMa</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -184,7 +184,7 @@ body.sheet-open { overflow: hidden; }
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="logo">✦</span> Stellma</div>
+    <div class="brand"><span class="logo">✦</span> <span class="app-name">StellMa</span></div>
     <nav>
       <button data-view="home" class="active">Início</button>
       <button data-view="conn">Conexões remotas</button>
@@ -504,6 +504,25 @@ body.sheet-open { overflow: hidden; }
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // iPhone: se o Windows App não estiver instalado, o link rdp:// não sai da página; aí abre a App Store nele.
+  const APP_STORE_WINDOWS_APP = 'itms-apps://apps.apple.com/app/id714464092';
+  function storeFallback(ms = 2500) {
+    let left = false;
+    const leave = () => { left = true; };
+    const vis = () => { if (document.hidden) left = true; };
+    window.addEventListener('pagehide', leave, { once: true }); window.addEventListener('blur', leave, { once: true });
+    document.addEventListener('visibilitychange', vis);
+    setTimeout(() => {
+      window.removeEventListener('pagehide', leave); window.removeEventListener('blur', leave); document.removeEventListener('visibilitychange', vis);
+      if (!left && !document.hidden) openUri(APP_STORE_WINDOWS_APP);
+    }, ms);
+  }
+  // Atalho "StellMa Conectar" (app Atalhos): Receber texto › Definir Nome (.rdp) › Abrir Arquivo no Windows App
+  const IOS_SHORTCUT = { name: 'StellMa Conectar', install: (window.STELLMA_CONFIG && window.STELLMA_CONFIG.shortcutUrl) || '' }; // install = link do iCloud do atalho (preenchido quando existir)
+  const SHORTCUT_KEY = 'stellma.shortcut';
+  function shortcutReady() { try { return localStorage.getItem(SHORTCUT_KEY) === 'ready'; } catch { return false; } }
+  function setShortcutReady(on) { try { on ? localStorage.setItem(SHORTCUT_KEY, 'ready') : localStorage.removeItem(SHORTCUT_KEY); } catch {} }
+  function shortcutRunUrl(text) { return `shortcuts://run-shortcut?name=${encodeURIComponent(IOS_SHORTCUT.name)}&input=text&text=${encodeURIComponent(text)}`; }
   // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
   const SAVED = 'stellma.savedInApp';
   function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
@@ -551,7 +570,7 @@ body.sheet-open { overflow: hidden; }
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -582,6 +601,16 @@ body.sheet-open { overflow: hidden; }
         if (platform === 'ios' && !embedded && !opts.viaLink) {
           const key = savedKey(fileText);
           const pc = (name || host);
+          const base = { uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : '') };
+          // Atalho do iPhone: recebe o .rdp e abre direto no Windows App (sem escolher app, sem app Arquivos)
+          if (!opts.noShortcut && shortcutReady()) {
+            openUri(shortcutRunUrl(fileText));
+            return ok({ ...base, viaShortcut: true, hint: `Abrindo "${pc}" no Windows App…` });
+          }
+          if (!opts.noShortcut && IOS_SHORTCUT.install) {
+            openUri(IOS_SHORTCUT.install); setShortcutReady(true);
+            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: toque em "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
+          }
           if (!opts.resave && savedInApp().includes(key)) {
             return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
               hint: `"${pc}" já está salvo no Windows App. Abra o Windows App e toque nele (abre na horizontal).` });
@@ -591,11 +620,18 @@ body.sheet-open { overflow: hidden; }
             hint: 'Toque em "Baixar" no aviso do Safari. Depois abra o app Arquivos › Transferências e toque no arquivo: ele abre no Windows App.' });
         }
         openUri(uri);
+        if (platform === 'ios' && !embedded) storeFallback();
         const variants = [];
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       download(file, fileText, 'application/x-rdp');
+      if (platform === 'darwin') {
+        // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
+        const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
+        return ok({ uri, uriLabel: 'Abrir pelo link no Windows App', copyHost: host + (port ? ':' + port : ''),
+          hint: `Baixado ${file}. Clique no arquivo baixado (Safari: ícone de downloads; Chrome: barra de downloads) e ele abre no Windows App. Não tem o app? Instale grátis pela App Store: "Windows App".` });
+      }
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
         : `Baixado ${file}. Clique no arquivo baixado para conectar. Na primeira vez marque "Lembrar-me" na janela de senha do Windows: nas próximas, entra direto.` });
@@ -616,9 +652,11 @@ body.sheet-open { overflow: hidden; }
       return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
     },
 
-    openVnc: async ({ host, port }) => {
+    openVnc: async ({ host, port, user }) => {
       if (!HOST_RE.test(host || '')) return fail('Host inválido');
-      const uri = `vnc://${host}${port ? ':' + port : ''}`; openUri(uri);
+      // Mac: o Compartilhamento de Tela já vem com o usuário preenchido (sem o domínio)
+      const vu = platform === 'darwin' && user && USER_RE.test(user) ? encodeURIComponent(user.replace(/^.*\\/, '')) + '@' : '';
+      const uri = `vnc://${vu}${host}${port ? ':' + port : ''}`; openUri(uri);
       return ok({ uri, uriLabel: 'Abrir no app de VNC', hint: platform === 'darwin' ? 'Abrindo Compartilhamento de Tela.' : 'Abrindo o app de VNC instalado (ex.: RealVNC Viewer).' });
     },
 
@@ -718,9 +756,12 @@ window.STELLMA_COMMANDS.other = window.STELLMA_COMMANDS.win32;
 
 </script>
   <script>
-// Interface do Stellma. Mesma UI para a versão web (navegador) e para o app desktop opcional.
+// Interface do app. Mesma UI para a versão web (navegador) e para o app desktop opcional.
 const api = window.stellma;
 const WEB = api.mode === 'web';
+// Nome do app vem do package.json (build web substitui __APP_NAME__; no desktop vem do preload)
+const APP_NAME = api.appName || (document.title.includes('__APP_NAME__') ? 'App' : document.title);
+document.title = APP_NAME; document.querySelectorAll('.app-name').forEach((e) => { e.textContent = APP_NAME; });
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 let info = { platform: api.platform || 'other', platformName: '', tools: [] };
@@ -832,6 +873,7 @@ async function openConnection(c, box) {
     f.onclick = () => { api.download(r.file.name, r.file.text, r.file.type); toast('Baixado. Dê dois cliques no arquivo para abrir.'); };
     wrap.appendChild(f); box.appendChild(wrap);
   }
+  if (r.viaShortcut || r.shortcutInstall) { shortcutActions(c, box, r); return r; }
   if (r.fileMode || r.savedInApp) { appSaveActions(c, box, r); return r; }
   if (r.uri) {
     const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
@@ -849,6 +891,21 @@ async function openConnection(c, box) {
   return r;
 }
 
+// iPhone: Conectar pelo atalho "StellMa Conectar" (abre o .rdp direto no Windows App)
+function shortcutActions(c, box, r) {
+  const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+  const add = (el) => { wrap.appendChild(el); return el; };
+  const b = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; return add(x); };
+  const a = (cls, label, href) => { const x = document.createElement('a'); x.className = 'button ' + cls; x.textContent = label; x.href = href; return add(x); };
+  b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => openConnection(c, box));
+  if (api.shortcut.install) a('install-shortcut', 'Instalar o atalho', api.shortcut.install);
+  b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
+  a('store', 'Não tenho o Windows App (App Store)', api.appStoreUrl);
+  box.appendChild(wrap);
+  box.hidden = false;
+  try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
+}
+
 // iPhone: servidor salvo no Windows App por arquivo .rdp
 function appSaveActions(c, box, r) {
   const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
@@ -856,7 +913,7 @@ function appSaveActions(c, box, r) {
   if (r.fileMode) {
     box.textContent = 'Para abrir na horizontal, o servidor é salvo no Windows App (uma vez só):';
     const steps = document.createElement('ol'); steps.className = 'steps';
-    for (const t of ['Se o Safari não perguntar sozinho, toque em "Baixar para o Windows App" e depois em "Baixar".', 'Toque em "Abrir o app Arquivos" e vá em Transferências.', 'Toque em ' + r.rdpFile.name + ': o Windows App abre e salva o servidor.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
+    for (const t of ['Se o Safari não perguntar sozinho, toque em "Baixar para o Windows App" e depois em "Baixar".', 'Toque em "Abrir o app Arquivos" e vá em Transferências.', 'Toque em ' + r.rdpFile.name + ', depois no botão de compartilhar e em "Windows App" (o iPhone exige esse toque).']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
     box.appendChild(steps);
     const files = document.createElement('a'); files.className = 'button primary open-files'; files.href = 'shareddocuments://'; files.textContent = 'Abrir o app Arquivos'; wrap.appendChild(files);
     wrap.prepend(files);
@@ -868,6 +925,8 @@ function appSaveActions(c, box, r) {
   }
   btn('via-link', 'Abrir por link (sem salvar)', () => openConnection({ ...c, viaLink: true }, box));
   if (r.address) btn('copy-addr', 'Copiar endereço', () => copyText(r.address));
+  if (api.shortcut) btn('use-shortcut', `Já tenho o atalho "${api.shortcut.name}"`, () => { api.shortcut.set(true); openConnection(c, box); });
+  if (r.fileMode && api.appStoreUrl) { const st = document.createElement('a'); st.className = 'button store'; st.href = api.appStoreUrl; st.textContent = 'Não tenho o Windows App (App Store)'; wrap.appendChild(st); }
   box.appendChild(wrap);
   const tip = document.createElement('p'); tip.className = 'hint';
   tip.textContent = 'Dica: deixe ligado "Sempre importar arquivos RDP" nos Ajustes do Windows App.';
@@ -916,7 +975,7 @@ function renderCmdLib() {
 }
 function downloadBat(label, cmd, kind) {
   const line = kind === 'ps' ? `powershell -NoExit -Command "${cmd.replace(/"/g, '\\"')}"` : `${cmd}\r\npause`;
-  const text = `@echo off\r\nREM Gerado pelo Stellma: ${label}\r\n${line}\r\n`;
+  const text = `@echo off\r\nREM Gerado pelo ${APP_NAME}: ${label}\r\n${line}\r\n`;
   api.download(`stellma-${label.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}.bat`, text, 'application/x-bat');
   toast('Arquivo .bat baixado. Dê dois cliques para rodar.');
 }
@@ -983,7 +1042,7 @@ function buildTools() {
   const box = $('#toolGrid'); box.innerHTML = '';
   if (!info.tools.length) {
     box.innerHTML = info.platform === 'ios'
-      ? '<p class="muted">No iPhone e iPad a Apple não deixa sites abrirem os Ajustes. Abra o Stellma no Windows ou Mac para ver os atalhos do sistema.</p>'
+      ? '<p class="muted">No iPhone e iPad a Apple não deixa sites abrirem os Ajustes. Abra o ' + APP_NAME + ' no Windows ou Mac para ver os atalhos do sistema.</p>'
       : '<p class="muted">Abra no Windows ou Mac para ver os atalhos deste sistema.</p>';
     return;
   }

@@ -1,10 +1,10 @@
 {
   "name": "stellma-desktop",
-  "productName": "Stellma",
+  "productName": "StellMa",
   "version": "0.1.0",
-  "description": "Stellma Desktop: painel para Mac e Windows que chama serviços nativos do sistema (RDP, terminal, SSH, rede, ferramentas do SO).",
+  "description": "StellMa Desktop: painel para Mac e Windows que chama serviços nativos do sistema (RDP, terminal, SSH, rede, ferramentas do SO).",
   "main": "src/main.js",
-  "author": "Stellma",
+  "author": "StellMa",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "com.stellma.desktop",
-    "productName": "Stellma",
+    "productName": "StellMa",
     "files": [
       "src/**/*",
       "package.json"

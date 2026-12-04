@@ -38,6 +38,25 @@
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // iPhone: se o Windows App não estiver instalado, o link rdp:// não sai da página; aí abre a App Store nele.
+  const APP_STORE_WINDOWS_APP = 'itms-apps://apps.apple.com/app/id714464092';
+  function storeFallback(ms = 2500) {
+    let left = false;
+    const leave = () => { left = true; };
+    const vis = () => { if (document.hidden) left = true; };
+    window.addEventListener('pagehide', leave, { once: true }); window.addEventListener('blur', leave, { once: true });
+    document.addEventListener('visibilitychange', vis);
+    setTimeout(() => {
+      window.removeEventListener('pagehide', leave); window.removeEventListener('blur', leave); document.removeEventListener('visibilitychange', vis);
+      if (!left && !document.hidden) openUri(APP_STORE_WINDOWS_APP);
+    }, ms);
+  }
+  // Atalho "StellMa Conectar" (app Atalhos): Receber texto › Definir Nome (.rdp) › Abrir Arquivo no Windows App
+  const IOS_SHORTCUT = { name: 'StellMa Conectar', install: (window.STELLMA_CONFIG && window.STELLMA_CONFIG.shortcutUrl) || '' }; // install = link do iCloud do atalho (preenchido quando existir)
+  const SHORTCUT_KEY = 'stellma.shortcut';
+  function shortcutReady() { try { return localStorage.getItem(SHORTCUT_KEY) === 'ready'; } catch { return false; } }
+  function setShortcutReady(on) { try { on ? localStorage.setItem(SHORTCUT_KEY, 'ready') : localStorage.removeItem(SHORTCUT_KEY); } catch {} }
+  function shortcutRunUrl(text) { return `shortcuts://run-shortcut?name=${encodeURIComponent(IOS_SHORTCUT.name)}&input=text&text=${encodeURIComponent(text)}`; }
   // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
   const SAVED = 'stellma.savedInApp';
   function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
@@ -85,7 +104,7 @@
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -116,6 +135,16 @@
         if (platform === 'ios' && !embedded && !opts.viaLink) {
           const key = savedKey(fileText);
           const pc = (name || host);
+          const base = { uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : '') };
+          // Atalho do iPhone: recebe o .rdp e abre direto no Windows App (sem escolher app, sem app Arquivos)
+          if (!opts.noShortcut && shortcutReady()) {
+            openUri(shortcutRunUrl(fileText));
+            return ok({ ...base, viaShortcut: true, hint: `Abrindo "${pc}" no Windows App…` });
+          }
+          if (!opts.noShortcut && IOS_SHORTCUT.install) {
+            openUri(IOS_SHORTCUT.install); setShortcutReady(true);
+            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: toque em "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
+          }
           if (!opts.resave && savedInApp().includes(key)) {
             return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
               hint: `"${pc}" já está salvo no Windows App. Abra o Windows App e toque nele (abre na horizontal).` });
@@ -125,11 +154,18 @@
             hint: 'Toque em "Baixar" no aviso do Safari. Depois abra o app Arquivos › Transferências e toque no arquivo: ele abre no Windows App.' });
         }
         openUri(uri);
+        if (platform === 'ios' && !embedded) storeFallback();
         const variants = [];
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       download(file, fileText, 'application/x-rdp');
+      if (platform === 'darwin') {
+        // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
+        const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
+        return ok({ uri, uriLabel: 'Abrir pelo link no Windows App', copyHost: host + (port ? ':' + port : ''),
+          hint: `Baixado ${file}. Clique no arquivo baixado (Safari: ícone de downloads; Chrome: barra de downloads) e ele abre no Windows App. Não tem o app? Instale grátis pela App Store: "Windows App".` });
+      }
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
         : `Baixado ${file}. Clique no arquivo baixado para conectar. Na primeira vez marque "Lembrar-me" na janela de senha do Windows: nas próximas, entra direto.` });
@@ -150,9 +186,11 @@
       return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
     },
 
-    openVnc: async ({ host, port }) => {
+    openVnc: async ({ host, port, user }) => {
       if (!HOST_RE.test(host || '')) return fail('Host inválido');
-      const uri = `vnc://${host}${port ? ':' + port : ''}`; openUri(uri);
+      // Mac: o Compartilhamento de Tela já vem com o usuário preenchido (sem o domínio)
+      const vu = platform === 'darwin' && user && USER_RE.test(user) ? encodeURIComponent(user.replace(/^.*\\/, '')) + '@' : '';
+      const uri = `vnc://${vu}${host}${port ? ':' + port : ''}`; openUri(uri);
       return ok({ uri, uriLabel: 'Abrir no app de VNC', hint: platform === 'darwin' ? 'Abrindo Compartilhamento de Tela.' : 'Abrindo o app de VNC instalado (ex.: RealVNC Viewer).' });
     },
 
