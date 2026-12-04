@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="StellMa">
+  <meta name="apple-mobile-web-app-title" content="Stellma">
   
-  <title>StellMa</title>
-  <script>window.STELLMA_VERSION = "1739669";
+  <title>Stellma</title>
+  <script>window.STELLMA_VERSION = "533a2c5";
 (function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
   if (!j || !j.v || j.v === window.STELLMA_VERSION) return; var k = 'stellma.reloadedFor';
   try { if (sessionStorage.getItem(k) === j.v) return; sessionStorage.setItem(k, j.v); } catch (e) { return; }
@@ -360,7 +360,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="logo" data-icon="logo" data-icon-size="34"></span><div><span class="app-name">StellMa</span><small>Monitoramento e Ferramentas de TI</small></div></div>
+    <div class="brand"><span class="logo" data-icon="logo" data-icon-size="34"></span><div><span class="app-name">Stellma</span><small>Monitoramento e Ferramentas de TI</small></div></div>
     <nav>
       <button data-view="home" data-icon="home" class="active">Home</button>
       <button data-view="conn" data-icon="servers">Servidores &amp; Equipamentos</button>
@@ -374,7 +374,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
       <hr>
       <button type="button" data-icon="ticket" class="soon" disabled>Chamados <span class="tag">Em breve</span></button>
     </nav>
-    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">StellMa</span> <span id="osBadge" class="muted">…</span> <span id="appVersion" class="muted"></span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
+    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">Stellma</span> <span id="osBadge" class="muted">…</span> <span id="appVersion" class="muted"></span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
   </aside>
 
   <main>
@@ -390,7 +390,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
         <div class="home-main">
           <div class="card banner">
             <div class="banner-text">
-              <h2 class="banner-title">Bem-vindo ao <span class="app-name">StellMa</span></h2>
+              <h2 class="banner-title">Bem-vindo ao <span class="app-name">Stellma</span></h2>
               <p>Monitore, diagnostique e gerencie sua infraestrutura de forma simples e eficiente.</p>
               <div class="kpis">
                 <button type="button" class="kpi ok" data-goto="conn" data-icon="ok" data-icon-size="26"><b id="kpiOnline">0</b><small>Servidores Online</small></button>
@@ -1555,7 +1555,7 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 // ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
 // iPhone: o Windows App guarda a orientação da PRIMEIRA conexão de cada servidor (descoberta do Hugo,
 // 2026-12-04): se ela for feita com o celular na horizontal, as próximas já abrem na horizontal.
-// Então, só na primeira conexão de cada servidor e só se o celular estiver em pé, o StellMa pede para
+// Então, só na primeira conexão de cada servidor e só se o celular estiver em pé, o Stellma pede para
 // virar e abre sozinho quando virar. Depois disso nunca mais pede.
 const portrait = () => window.matchMedia('(orientation: portrait)').matches;
 let rotatePending = null;
@@ -2522,7 +2522,7 @@ loadInfo();
   window.addEventListener('online', () => { renderOnline(); runPing(); });
   window.addEventListener('offline', renderOnline);
   if (!canFetch) {
-    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do StellMa direto no navegador para ver latência e velocidade.</p>';
+    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do Stellma direto no navegador para ver latência e velocidade.</p>';
     return;
   }
   $('#dashSpeedBtn').onclick = runSpeed;
@@ -2666,7 +2666,7 @@ loadInfo();
         const a = el('div', 'actions'); a.append(b); body.append(a, out);
         sync(); const h = setInterval(() => { if (!body.isConnected) return clearInterval(h); sync(); }, 250);
         body.append(el('p', 'hint', 'Medido com o servidor do Cloudflare mais perto de você. O histórico fica no Início.'));
-        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.')); }
+        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do Stellma direto.')); }
       },
       cmd(body) {
         body.append(el('p', 'hint', 'Só comandos de diagnóstico prontos, sem terminal livre. Copie e cole no Prompt de Comando, PowerShell ou Terminal' + (desktopOs === 'win32' && !api.mobile ? ', ou baixe o .bat que roda com dois cliques.' : '.')));
@@ -2714,7 +2714,7 @@ loadInfo();
       dns(body) {
         const { f } = form(body, 'Consultar', async (f, out) => {
           const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
-          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do StellMa direto.'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do Stellma direto.'; return; }
           out.textContent = 'Consultando…'; const t0 = performance.now();
           try {
             const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(h)}&type=${f.type.value}`, { headers: { accept: 'application/dns-json' }, cache: 'no-store' });
@@ -2742,7 +2742,7 @@ loadInfo();
           let u = String(f.url.value || '').trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
           let url; try { url = new URL(u); } catch { url = null; }
           if (!url || !HOST_RE.test(url.hostname.replace(/^\[|\]$/g, ''))) { out.textContent = 'Endereço inválido. Ex.: https://empresa.com.br'; return; }
-          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do Stellma direto.'; return; }
           out.textContent = 'Testando…';
           const once = async (mode) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 10000); const t0 = performance.now(); try { const r = await fetch(url.href, { mode, cache: 'no-store', redirect: 'follow', signal: c.signal }); return { r, ms: Math.round(performance.now() - t0) }; } finally { clearTimeout(tm); } };
           let res = null, status = null;
