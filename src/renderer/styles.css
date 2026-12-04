@@ -149,3 +149,15 @@ body.sheet-open { overflow: hidden; }
   .sheet label.narrow { min-width: 0; flex: 1; }
   .sheet label.check { min-width: 0; }
 }
+/* ---------- girar o celular ---------- */
+.rotate { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: max(24px, env(safe-area-inset-top, 0px)) 24px max(24px, env(safe-area-inset-bottom, 0px)); }
+.rotate-card { text-align: center; max-width: 340px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.rotate-card h2 { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 24px; margin: 8px 0 0; }
+.rotate-card p { margin: 0; color: var(--muted); }
+.rotate-card b { color: var(--text); font-size: 17px; }
+.rotate-card button { width: 100%; min-height: 46px; }
+.phone { width: 64px; height: 108px; border: 4px solid var(--accent2); border-radius: 14px; position: relative; animation: spin 2.2s ease-in-out infinite; margin: 0 0 8px; }
+.phone span { position: absolute; bottom: 6px; left: 50%; width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: var(--accent2); }
+@keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
+@media (orientation: landscape) { .phone { animation: none; transform: rotate(-90deg); border-color: var(--ok); } .phone span { background: var(--ok); } }

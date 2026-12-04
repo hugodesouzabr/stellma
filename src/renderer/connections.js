@@ -144,7 +144,7 @@
     const box = $('#listHint');
     const r = await connect({ ...s, user: fullUser(cred) }, box);
     if (cached) toast('Senha copiada. Cole quando o app pedir.');
-    if (r && r.ok && cred && cred.secret && !cached) {
+    if (r && r.ok && !r.deferred && cred && cred.secret && !cached) {
       const b = btn('Copiar senha', () => copyPassword(cred));
       (box.querySelector('.actions') || box).appendChild(b);
     }

@@ -61,6 +61,18 @@ async function quickConn(f, host, user) {
   await f.fill('#serverForm input[name=user]', user);
 }
 
+// iPhone em pé: o Stellma pede para girar. Gira (paisagem), espera abrir e volta para retrato.
+async function rotateIfAsked(p) {
+  if (!(await p.locator('#rotate').first().isVisible().catch(() => false)) && !(await p.frames().some(() => false))) {
+    const fr = p.frames().find((f) => f !== p.mainFrame());
+    if (!fr || !(await fr.locator('#rotate').isVisible().catch(() => false))) return false;
+  }
+  const v = p.viewportSize();
+  await p.setViewportSize({ width: v.height, height: v.width }); await p.waitForTimeout(800);
+  await p.setViewportSize(v); await p.waitForTimeout(200);
+  return true;
+}
+
 (async () => {
   require('child_process').execSync('node ' + path.join(__dirname, '..', 'scripts', 'build-web.js'));
   const srv = await serve(); const base = `http://localhost:${srv.address().port}`;
@@ -98,6 +110,12 @@ async function quickConn(f, host, user) {
     ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
     await quickConn(f, '10.0.0.5', 'EMPRESA\\hugo');
     await f.tap('#connectFromForm'); await p.waitForTimeout(300);
+    ok(await f.isVisible('#rotate') && (await f.evaluate(() => window.__opened.length)) === 0, 'celular em pé: pede para girar e ainda não abre o app');
+    ok(await f.isVisible('#rotateAnyway') && await f.isVisible('#rotateCancel'), 'dá para abrir na vertical mesmo ou cancelar');
+    const v0 = p.viewportSize();
+    await p.setViewportSize({ width: v0.height, height: v0.width }); await p.waitForTimeout(800);
+    ok(!(await f.isVisible('#rotate')), 'ao girar para a horizontal, o aviso some');
+    await p.setViewportSize(v0); await p.waitForTimeout(200);
     let opened = await f.evaluate(() => window.__opened);
     ok(opened.length === 1, 'tocar em Conectar abre um link rdp', JSON.stringify(opened));
     ok(opened[0] && opened[0].protocol === 'rdp:', 'o navegador reconhece o link como rdp:', JSON.stringify(opened[0]));
@@ -106,10 +124,7 @@ async function quickConn(f, host, user) {
     else ok(opened[0] && opened[0].target === '', 'fora da moldura, abre na própria página');
     ok(opened[0] && parseRdp(opened[0].href).username === 'hugo' && parseRdp(opened[0].href).domain === 'EMPRESA', 'usuário e domínio corretos');
     const links = await f.$$eval('#connHint a', (as) => as.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), protocol: a.protocol })));
-    ok(links.length >= 4, 'mostra botões alternativos', JSON.stringify(links.map((l) => l.text)));
-    const hz = links.filter((l) => l.text.startsWith('Horizontal')).map((l) => parseRdp(l.href));
-    ok(hz.length === 3 && hz.every((q) => q.desktopwidth === '1920' && q.desktopheight === '1080' && q.username === 'hugo' && q.domain === 'EMPRESA'), 'Horizontal 1-3 levam 1920×1080 e a credencial', JSON.stringify(hz));
-    ok(hz[1]['dynamic resolution'] === '0' && hz[2]['screen mode id'] === '2', 'Horizontal 2 e 3 levam os parâmetros extras');
+    ok(links.length >= 1, 'mostra o botão para abrir de novo', JSON.stringify(links.map((l) => l.text)));
     for (const l of links) {
       await f.tap(`#connHint a:has-text("${l.text}")`);
       const last = (await f.evaluate(() => window.__opened)).slice(-1)[0];
@@ -147,7 +162,7 @@ async function quickConn(f, host, user) {
     ok(manifest.name === 'Stellma' && manifest.display === 'standalone', 'manifest para Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
-    await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    await p.tap('#connectFromForm'); await p.waitForTimeout(300); await rotateIfAsked(p);
     const o = (await p.evaluate(() => window.__opened))[0];
     ok(o && o.protocol === 'rdp:' && o.target === '' && parseRdp(o.href)['full address'] === '10.0.0.5:3389', 'Conectar abre rdp: direto na página', JSON.stringify(o));
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
@@ -238,26 +253,26 @@ async function quickConn(f, host, user) {
     ok(a2.resolution === '1920x1080' && a2.multimon && a2.drives && a2.admin && a2.audio === 'remote' && a2.gateway === 'rdgw.xyz.com.br', 'opções do ADDDS02 salvas');
 
     // Conectar: cada servidor com a sua credencial
-    await row('SRV01').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    await row('SRV01').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
     let q = await lastRdp();
     ok(q['full address'] === '10.1.10.1:3389' && q.username === 'hugo' && q.domain === 'EMPRESA', 'SRV01 conecta com a credencial Hugo', JSON.stringify(q));
-    await row('10.1.10.2').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    await row('10.1.10.2').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
     q = await lastRdp();
     ok(q.username === 'admin' && q.domain === 'GTO', '10.1.10.2 conecta com a padrão do grupo (Admin GTO)');
     ok((await clip()) === 'S3nha!GTO', 'senha da credencial copiada ao conectar');
-    await row('ADDDS02').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    await row('ADDDS02').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
     q = await lastRdp();
     ok(q['full address'] === '10.1.2.3:3389' && !q.username, 'ADDDS02 sem credencial no grupo não herda outra');
     ok(q.audiomode === '1' && q.gatewayhostname === 'rdgw.xyz.com.br', 'no iPhone o link leva som e gateway', JSON.stringify(q));
-    await row('FS-APP').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    await row('FS-APP').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
     ok(!(await lastRdp()).username, 'subgrupo sem credencial e grupo de cima sem credencial: conecta sem usuário');
 
     // Trocar a padrão do grupo não muda quem escolheu outra
     await groupHead('Grupo GTO').getByRole('button', { name: 'Editar' }).click();
     await p.selectOption('#groupForm select[name=credentialId]', id('Suporte')); await p.click('#groupForm button[type=submit]'); await p.waitForTimeout(200);
-    await row('10.1.10.2').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    await row('10.1.10.2').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
     ok((await lastRdp()).username === 'suporte', 'trocar a padrão do grupo muda quem usa a padrão');
-    await row('SRV01').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    await row('SRV01').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
     ok((await lastRdp()).username === 'hugo', 'SRV01 continua com a credencial dele (não fica amarrado)');
 
     // Editar servidor: voltar para a padrão do grupo

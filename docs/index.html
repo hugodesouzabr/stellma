@@ -165,6 +165,18 @@ body.sheet-open { overflow: hidden; }
   .sheet label.narrow { min-width: 0; flex: 1; }
   .sheet label.check { min-width: 0; }
 }
+/* ---------- girar o celular ---------- */
+.rotate { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: max(24px, env(safe-area-inset-top, 0px)) 24px max(24px, env(safe-area-inset-bottom, 0px)); }
+.rotate-card { text-align: center; max-width: 340px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.rotate-card h2 { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 24px; margin: 8px 0 0; }
+.rotate-card p { margin: 0; color: var(--muted); }
+.rotate-card b { color: var(--text); font-size: 17px; }
+.rotate-card button { width: 100%; min-height: 46px; }
+.phone { width: 64px; height: 108px; border: 4px solid var(--accent2); border-radius: 14px; position: relative; animation: spin 2.2s ease-in-out infinite; margin: 0 0 8px; }
+.phone span { position: absolute; bottom: 6px; left: 50%; width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: var(--accent2); }
+@keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
+@media (orientation: landscape) { .phone { animation: none; transform: rotate(-90deg); border-color: var(--ok); } .phone span { background: var(--ok); } }
 
 </style>
 </head>
@@ -386,6 +398,17 @@ body.sheet-open { overflow: hidden; }
     </section>
   </main>
 
+  <div id="rotate" class="rotate" hidden role="dialog" aria-labelledby="rotateTitle">
+    <div class="rotate-card">
+      <div class="phone" aria-hidden="true"><span></span></div>
+      <h2 id="rotateTitle">Gire o celular</h2>
+      <p><b id="rotateName"></b></p>
+      <p id="rotateMsg"></p>
+      <button type="button" class="primary" id="rotateGo" hidden>Conectar agora</button>
+      <button type="button" class="ghost" id="rotateAnyway">Abrir na vertical mesmo</button>
+      <button type="button" class="ghost" id="rotateCancel">Cancelar</button>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
   <script>
 // Opções de conexão RDP compartilhadas entre a versão web e o app desktop.
@@ -547,16 +570,8 @@ body.sheet-open { overflow: hidden; }
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
         openUri(uri);
-        // Teste de orientação: o Windows App não documenta parâmetro de orientação no link,
-        // então testamos resoluções em paisagem (largura > altura) para ver qual ele respeita no iPhone.
-        const ex = window.StellmaRdp.uriExtras(opts);
-        const land = [['desktopwidth', 'i', 1920], ['desktopheight', 'i', 1080]];
-        const variants = [
-          ['Horizontal 1', rdpUri({ host, port, user }, 'A', 'split', [...ex, ...land])],
-          ['Horizontal 2', rdpUri({ host, port, user }, 'A', 'split', [...ex, ...land, ['dynamic resolution', 'i', 0]])],
-          ['Horizontal 3', rdpUri({ host, port, user }, 'A', 'split', [...ex, ['screen mode id', 'i', 2], ...land, ['dynamic resolution', 'i', 0]])],
-        ];
-        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: platform === 'ios' ? 'Teste de orientação: feche a sessão e toque em Horizontal 1, 2 e 3 abaixo. Me diga qual abriu na horizontal.' : 'Se não abrir ou não conectar, use as opções abaixo ou copie o endereço.' });
+        const variants = [];
+        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       download(file, fileText, 'application/x-rdp');
@@ -746,7 +761,38 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 // ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
+// iPhone: o Windows App abre a sessão na orientação em que o celular está. O link não tem parâmetro de
+// orientação, então o Stellma pede para girar o celular antes de abrir (e abre sozinho ao girar).
+const portrait = () => window.matchMedia('(orientation: portrait)').matches;
+let rotatePending = null;
+function needsRotate(c) { return WEB && api.platform === 'ios' && (c.type || 'rdp') === 'rdp' && portrait(); }
+function updateRotate() {
+  if (!rotatePending) return;
+  const land = !portrait();
+  $('#rotateGo').hidden = !land;
+  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Coloque o celular na horizontal para conectar.';
+  if (land && !rotatePending.fired) { rotatePending.fired = true; const p = rotatePending; setTimeout(() => { if (rotatePending === p) finishRotate(); }, 350); }
+}
+function finishRotate() {
+  const p = rotatePending; if (!p) return;
+  rotatePending = null; $('#rotate').hidden = true;
+  return openConnection(p.c, p.box);
+}
+window.matchMedia('(orientation: portrait)').addEventListener('change', updateRotate);
+window.addEventListener('orientationchange', () => setTimeout(updateRotate, 200));
+$('#rotateGo').onclick = finishRotate;
+$('#rotateAnyway').onclick = finishRotate;
+$('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
+
 async function connect(c, box = $('#connHint')) {
+  if (needsRotate(c)) {
+    rotatePending = { c, box, fired: false };
+    $('#rotateName').textContent = c.name || c.host; $('#rotate').hidden = false; updateRotate();
+    return { ok: true, deferred: true };
+  }
+  return openConnection(c, box);
+}
+async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (!r?.ok || !box) return r;
@@ -1045,7 +1091,7 @@ loadInfo();
     const box = $('#listHint');
     const r = await connect({ ...s, user: fullUser(cred) }, box);
     if (cached) toast('Senha copiada. Cole quando o app pedir.');
-    if (r && r.ok && cred && cred.secret && !cached) {
+    if (r && r.ok && !r.deferred && cred && cred.secret && !cached) {
       const b = btn('Copiar senha', () => copyPassword(cred));
       (box.querySelector('.actions') || box).appendChild(b);
     }

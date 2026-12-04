@@ -107,16 +107,8 @@
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
         openUri(uri);
-        // Teste de orientação: o Windows App não documenta parâmetro de orientação no link,
-        // então testamos resoluções em paisagem (largura > altura) para ver qual ele respeita no iPhone.
-        const ex = window.StellmaRdp.uriExtras(opts);
-        const land = [['desktopwidth', 'i', 1920], ['desktopheight', 'i', 1080]];
-        const variants = [
-          ['Horizontal 1', rdpUri({ host, port, user }, 'A', 'split', [...ex, ...land])],
-          ['Horizontal 2', rdpUri({ host, port, user }, 'A', 'split', [...ex, ...land, ['dynamic resolution', 'i', 0]])],
-          ['Horizontal 3', rdpUri({ host, port, user }, 'A', 'split', [...ex, ['screen mode id', 'i', 2], ...land, ['dynamic resolution', 'i', 0]])],
-        ];
-        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: platform === 'ios' ? 'Teste de orientação: feche a sessão e toque em Horizontal 1, 2 e 3 abaixo. Me diga qual abriu na horizontal.' : 'Se não abrir ou não conectar, use as opções abaixo ou copie o endereço.' });
+        const variants = [];
+        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       download(file, fileText, 'application/x-rdp');

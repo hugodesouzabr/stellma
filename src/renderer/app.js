@@ -68,7 +68,38 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 // ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
+// iPhone: o Windows App abre a sessão na orientação em que o celular está. O link não tem parâmetro de
+// orientação, então o Stellma pede para girar o celular antes de abrir (e abre sozinho ao girar).
+const portrait = () => window.matchMedia('(orientation: portrait)').matches;
+let rotatePending = null;
+function needsRotate(c) { return WEB && api.platform === 'ios' && (c.type || 'rdp') === 'rdp' && portrait(); }
+function updateRotate() {
+  if (!rotatePending) return;
+  const land = !portrait();
+  $('#rotateGo').hidden = !land;
+  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Coloque o celular na horizontal para conectar.';
+  if (land && !rotatePending.fired) { rotatePending.fired = true; const p = rotatePending; setTimeout(() => { if (rotatePending === p) finishRotate(); }, 350); }
+}
+function finishRotate() {
+  const p = rotatePending; if (!p) return;
+  rotatePending = null; $('#rotate').hidden = true;
+  return openConnection(p.c, p.box);
+}
+window.matchMedia('(orientation: portrait)').addEventListener('change', updateRotate);
+window.addEventListener('orientationchange', () => setTimeout(updateRotate, 200));
+$('#rotateGo').onclick = finishRotate;
+$('#rotateAnyway').onclick = finishRotate;
+$('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
+
 async function connect(c, box = $('#connHint')) {
+  if (needsRotate(c)) {
+    rotatePending = { c, box, fired: false };
+    $('#rotateName').textContent = c.name || c.host; $('#rotate').hidden = false; updateRotate();
+    return { ok: true, deferred: true };
+  }
+  return openConnection(c, box);
+}
+async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (!r?.ok || !box) return r;
