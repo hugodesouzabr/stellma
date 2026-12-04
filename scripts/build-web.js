@@ -27,5 +27,8 @@ const sc = path.join(__dirname, '..', 'shortcut', 'stellma-conectar.shortcut');
 if (fs.existsSync(sc)) {
   fs.copyFileSync(sc, path.join(site, 'stellma-conectar.shortcut'));
   const idx = path.join(site, 'index.html');
-  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<link rel="manifest"', '<script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "stellma-conectar.shortcut" };</script>\n  <link rel="manifest"'));
+  // Link do iCloud (abre "Adicionar Atalho" direto); sem ele, usa o arquivo assinado
+  const linkFile = path.join(__dirname, '..', 'shortcut', 'icloud-url.txt');
+  const url = fs.existsSync(linkFile) ? fs.readFileSync(linkFile, 'utf8').trim() : 'stellma-conectar.shortcut';
+  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<link rel="manifest"', `<script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: ${JSON.stringify(url)} };</script>\n  <link rel="manifest"`));
 }

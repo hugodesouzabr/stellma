@@ -143,7 +143,7 @@
           }
           if (!opts.noShortcut && IOS_SHORTCUT.install) {
             openUri(IOS_SHORTCUT.install); setShortcutReady(true);
-            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: toque em "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
+            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: confirme "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
           }
           if (!opts.resave && savedInApp().includes(key)) {
             return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),

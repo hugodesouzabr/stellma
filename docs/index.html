@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="StellMa">
   
   <title>StellMa</title>
-  <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "stellma-conectar.shortcut" };</script>
+  <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "https://www.icloud.com/shortcuts/7ce7c8e790cd45d1ae82c741d3d053cc" };</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -608,7 +608,7 @@ body.sheet-open { overflow: hidden; }
           }
           if (!opts.noShortcut && IOS_SHORTCUT.install) {
             openUri(IOS_SHORTCUT.install); setShortcutReady(true);
-            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: toque em "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
+            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: confirme "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
           }
           if (!opts.resave && savedInApp().includes(key)) {
             return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),

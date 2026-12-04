@@ -237,7 +237,8 @@ async function rotateIfAsked(p) {
     ok(await p.evaluate(async () => { const r = await fetch('stellma-conectar.shortcut'); const b = new Uint8Array(await r.arrayBuffer()); return r.ok && String.fromCharCode(...b.slice(0, 4)) === 'AEA1'; }), 'atalho assinado publicado no site');
     await p.tap('#connectFromForm'); await p.waitForTimeout(300);
     let o4 = await p.evaluate(() => window.__opened);
-    ok(o4.length === 1 && o4[0].href === 'stellma-conectar.shortcut', '1º Conectar oferece "Adicionar Atalho"', JSON.stringify(o4.map((x) => x.href)));
+    const expectInstall = fs.existsSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt')) ? fs.readFileSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt'), 'utf8').trim() : 'stellma-conectar.shortcut';
+    ok(o4.length === 1 && o4[0].href === expectInstall, '1º Conectar oferece "Adicionar Atalho"', JSON.stringify(o4.map((x) => x.href)));
     await p.tap('#connectFromForm'); await p.waitForTimeout(300);
     o4 = await p.evaluate(() => window.__opened);
     ok(o4.length === 2 && o4[1].href.startsWith('shortcuts://run-shortcut?name=StellMa%20Conectar') && parseRdpFile(new URL(o4[1].href).searchParams.get('text'))['full address'] === '10.0.0.5:3389', 'depois Conectar abre direto pelo atalho', o4[1] && o4[1].href.slice(0, 80));
