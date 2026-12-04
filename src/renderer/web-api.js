@@ -38,6 +38,11 @@
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
+  const SAVED = 'stellma.savedInApp';
+  function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
+  function savedInApp() { try { return JSON.parse(localStorage.getItem(SAVED) || '[]'); } catch { return []; } }
+  function markSaved(k) { try { const l = savedInApp().filter((x) => x !== k); l.push(k); localStorage.setItem(SAVED, JSON.stringify(l.slice(-500))); } catch {} }
   function download(name, text, type = 'application/octet-stream') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -106,6 +111,20 @@
       const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
+        // iPhone/iPad: o servidor é salvo no Windows App por um arquivo .rdp (PC salvo abre na horizontal).
+        // Na primeira vez (ou se as opções mudarem) o próprio Conectar baixa o arquivo; depois só lembra de abrir pelo app.
+        if (platform === 'ios' && !embedded && !opts.viaLink) {
+          const key = savedKey(fileText);
+          const pc = (name || host);
+          if (!opts.resave && savedInApp().includes(key)) {
+            return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
+              hint: `"${pc}" já está salvo no Windows App. Abra o Windows App e toque nele (abre na horizontal).` });
+          }
+          download(file, fileText);
+          markSaved(key);
+          return ok({ fileMode: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
+            hint: 'Toque em "Baixar" no aviso do Safari e depois no arquivo baixado: ele abre no Windows App e fica salvo lá.' });
+        }
         openUri(uri);
         const variants = [];
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
