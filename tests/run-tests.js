@@ -107,11 +107,13 @@ async function quickConn(f, host, user) {
     ok(opened[0] && parseRdp(opened[0].href).username === 'hugo' && parseRdp(opened[0].href).domain === 'EMPRESA', 'usuário e domínio corretos');
     const links = await f.$$eval('#connHint a', (as) => as.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), protocol: a.protocol })));
     ok(links.length >= 4, 'mostra botões alternativos', JSON.stringify(links.map((l) => l.text)));
+    const hz = links.filter((l) => l.text.startsWith('Horizontal')).map((l) => parseRdp(l.href));
+    ok(hz.length === 3 && hz.every((q) => q.desktopwidth === '1920' && q.desktopheight === '1080' && q.username === 'hugo' && q.domain === 'EMPRESA'), 'Horizontal 1-3 levam 1920×1080 e a credencial', JSON.stringify(hz));
+    ok(hz[1]['dynamic resolution'] === '0' && hz[2]['screen mode id'] === '2', 'Horizontal 2 e 3 levam os parâmetros extras');
     for (const l of links) {
       await f.tap(`#connHint a:has-text("${l.text}")`);
       const last = (await f.evaluate(() => window.__opened)).slice(-1)[0];
-      if (l.text.includes('Opção C')) ok(last && last.href === l.href, `"${l.text}" é tocável (formato oficial da Microsoft, o Safari pode recusar)`);
-      else ok(last && last.href === l.href && last.protocol === 'rdp:', `"${l.text}" é tocável e válido`, JSON.stringify(last));
+      ok(last && last.href === l.href && last.protocol === 'rdp:', `"${l.text}" é tocável e válido`, JSON.stringify(last));
       if (frameFind) ok(last && last.target === '_blank', `"${l.text}" abre fora da moldura`);
     }
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
