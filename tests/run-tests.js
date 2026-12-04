@@ -194,7 +194,8 @@ async function rotateIfAsked(p) {
       const scUrl = sc[0] && new URL(sc[0].href);
       ok(sc.length === 1 && sc[0].href.startsWith('shortcuts://run-shortcut?'), '"Já tenho o atalho" chama o atalho', JSON.stringify(sc.map((x) => x.href.slice(0, 60))));
       ok(scUrl && scUrl.searchParams.get('name') === 'StellMa Conectar' && scUrl.searchParams.get('input') === 'text', 'atalho certo, recebendo texto');
-      ok(scUrl && scUrl.searchParams.get('text').includes('full address:s:10.0.0.5') && scUrl.searchParams.get('text').includes('username:s:EMPRESA\\hugo'), 'o atalho recebe o .rdp completo');
+      ok(scUrl && scUrl.searchParams.get('text').includes('full address:s:10.0.0.5') && scUrl.searchParams.get('text').includes('username:s:EMPRESA\\hugo'), 'o atalho recebe servidor e usuário');
+      ok(scUrl && !/screen mode|smart sizing|dynamic resolution|desktopwidth|session bpp/.test(scUrl.searchParams.get('text')), 'no iPhone vai enxuto, sem ajustes de tela (como PC criado à mão)', scUrl && scUrl.searchParams.get('text').replace(/\r\n/g, ' | '));
       ok(sc[0] && sc[0].activation !== false, 'atalho chamado dentro do toque');
       const dl5 = await Promise.all([p.waitForEvent('download', { timeout: 1500 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);
       sc = (await f.evaluate(() => window.__opened)).slice(n0);
