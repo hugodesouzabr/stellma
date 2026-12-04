@@ -19,6 +19,15 @@ function parseRdp(u) {
   return out;
 }
 
+// Lê um arquivo .rdp nos mesmos campos do link (usuário DOMÍNIO\\nome separado; porta padrão 3389)
+function parseRdpFile(text) {
+  const out = {};
+  for (const line of text.split(/\r?\n/)) { const m = line.match(/^([^:]+):[is]:(.*)$/); if (m) out[m[1]] = m[2]; }
+  if (out['full address'] && !/:\d+$/.test(out['full address'])) out['full address'] += ':3389';
+  if (out.username && out.username.includes('\\')) { const [d, u] = out.username.split('\\'); out.domain = d; out.username = u; }
+  return out;
+}
+
 function serve() {
   return new Promise((res) => {
     const srv = http.createServer((req, resp) => {
@@ -42,13 +51,18 @@ function serve() {
 
 // Captura cliques em links de app (rdp:, ssh:, vnc:...) sem sair da página, e registra se o navegador entende a URL
 const CAPTURE = () => {
-  window.__opened = []; window.__shared = null;
+  window.__opened = []; window.__shared = null; window.__files = []; window.__events = [];
   Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
   Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared = await Promise.all(d.files.map(async (f) => ({ name: f.name, type: f.type, text: await f.text(), activation: navigator.userActivation ? navigator.userActivation.isActive : null }))); } });
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a');
+    if (a && a.hasAttribute('download') && /^blob:/.test(a.href)) {
+      const rec = { name: a.download, text: null, activation: navigator.userActivation ? navigator.userActivation.isActive : null };
+      window.__files.push(rec); window.__events.push({ kind: 'file', rec });
+      fetch(a.href).then((r) => r.text()).then((t) => { rec.text = t; });
+    }
     if (a && /^(rdp|ssh|vnc|ms-|x-apple)/i.test(a.getAttribute('href') || '')) {
-      e.preventDefault();
+      e.preventDefault(); window.__events.push({ kind: 'link', href: a.getAttribute('href') });
       window.__opened.push({ href: a.getAttribute('href'), protocol: a.protocol, target: a.target, activation: navigator.userActivation ? navigator.userActivation.isActive : null });
     }
   }, true);
@@ -111,30 +125,53 @@ async function rotateIfAsked(p) {
     ok((await f.textContent('#osBadge')).includes('iPhone'), 'detecta iPhone');
     ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
     await quickConn(f, '10.0.0.5', 'EMPRESA\\hugo');
-    await f.tap('#connectFromForm'); await p.waitForTimeout(300);
-    ok(!(await f.isVisible('#rotate')), 'não pede para girar: abre o Windows App direto');
-    let opened = await f.evaluate(() => window.__opened);
-    ok(opened.length === 1, 'tocar em Conectar abre um link rdp', JSON.stringify(opened));
-    ok(opened[0] && opened[0].protocol === 'rdp:', 'o navegador reconhece o link como rdp:', JSON.stringify(opened[0]));
-    ok(opened[0] && opened[0].activation !== false, 'abertura acontece dentro do toque do usuário');
-    if (frameFind) ok(opened[0] && opened[0].target === '_blank', 'dentro da moldura, o link abre fora dela (nova aba)', JSON.stringify(opened[0]));
-    else ok(opened[0] && opened[0].target === '', 'fora da moldura, abre na própria página');
-    ok(opened[0] && parseRdp(opened[0].href).username === 'hugo' && parseRdp(opened[0].href).domain === 'EMPRESA', 'usuário e domínio corretos');
-    const links = await f.$$eval('#connHint a', (as) => as.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), protocol: a.protocol })));
-    ok(links.length >= 1, 'mostra o botão para abrir de novo', JSON.stringify(links.map((l) => l.text)));
-    for (const l of links) {
-      await f.tap(`#connHint a:has-text("${l.text}")`);
-      const last = (await f.evaluate(() => window.__opened)).slice(-1)[0];
-      ok(last && last.href === l.href && last.protocol === 'rdp:', `"${l.text}" é tocável e válido`, JSON.stringify(last));
-      if (frameFind) ok(last && last.target === '_blank', `"${l.text}" abre fora da moldura`);
-    }
-    if (!frameFind) {
-      ok(await f.isVisible('#connHint button.save-rdp'), 'mostra "Baixar para o Windows App"');
-      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connHint button.save-rdp')]);
+    if (frameFind) {
+      await f.tap('#connectFromForm'); await p.waitForTimeout(300);
+      ok(!(await f.isVisible('#rotate')), 'não pede para girar: abre o Windows App direto');
+      let opened = await f.evaluate(() => window.__opened);
+      ok(opened.length === 1, 'tocar em Conectar abre um link rdp', JSON.stringify(opened));
+      ok(opened[0] && opened[0].protocol === 'rdp:', 'o navegador reconhece o link como rdp:', JSON.stringify(opened[0]));
+      ok(opened[0] && opened[0].activation !== false, 'abertura acontece dentro do toque do usuário');
+      if (frameFind) ok(opened[0] && opened[0].target === '_blank', 'dentro da moldura, o link abre fora dela (nova aba)', JSON.stringify(opened[0]));
+      else ok(opened[0] && opened[0].target === '', 'fora da moldura, abre na própria página');
+      ok(opened[0] && parseRdp(opened[0].href).username === 'hugo' && parseRdp(opened[0].href).domain === 'EMPRESA', 'usuário e domínio corretos');
+      const links = await f.$$eval('#connHint a', (as) => as.map((a) => ({ text: a.textContent, href: a.getAttribute('href'), protocol: a.protocol })));
+      ok(links.length >= 1, 'mostra o botão para abrir de novo', JSON.stringify(links.map((l) => l.text)));
+      for (const l of links) {
+        await f.tap(`#connHint a:has-text("${l.text}")`);
+        const last = (await f.evaluate(() => window.__opened)).slice(-1)[0];
+        ok(last && last.href === l.href && last.protocol === 'rdp:', `"${l.text}" é tocável e válido`, JSON.stringify(last));
+        if (frameFind) ok(last && last.target === '_blank', `"${l.text}" abre fora da moldura`);
+      }
+    } else {
+      // 1º Conectar: baixa o .rdp para o Windows App salvar (PC salvo abre na horizontal)
+      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connectFromForm')]);
+      await p.waitForTimeout(300);
+      ok(!(await f.isVisible('#rotate')), 'não pede para girar');
+      ok((await f.evaluate(() => window.__opened)).length === 0, 'não abre o link avulso (que entra na vertical)');
       const txt = dl ? require('fs').readFileSync(await dl.path(), 'utf8') : '';
-      ok(dl && /\.rdp$/.test(dl.suggestedFilename()), 'baixa um arquivo .rdp', dl && dl.suggestedFilename());
+      ok(dl && /\.rdp$/.test(dl.suggestedFilename()), 'Conectar já baixa o .rdp sozinho', dl && dl.suggestedFilename());
       ok(txt.includes('full address:s:10.0.0.5') && txt.includes('username:s:EMPRESA\\hugo'), 'o .rdp leva servidor e usuário', txt.split('\r\n').slice(0, 3).join(' | '));
-      ok(await f.isVisible('#connHint .save-rdp-help'), 'explica como abrir pelo app Arquivos');
+      const fr = (await f.evaluate(() => window.__files))[0];
+      ok(fr && fr.activation !== false, 'download acontece dentro do toque do usuário');
+      ok((await f.locator('#connHint ol.steps li').count()) === 3, 'mostra os 3 passos curtos');
+      // 2º Conectar: já salvo, não baixa de novo
+      const dl2 = await Promise.all([p.waitForEvent('download', { timeout: 1500 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);
+      await p.waitForTimeout(300);
+      ok(!dl2, 'da segunda vez não baixa de novo');
+      ok((await f.textContent('#connHint')).includes('já está salvo no Windows App'), 'avisa que já está salvo no Windows App');
+      // Salvar de novo
+      const [dl3] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connHint button.save-again')]);
+      ok(!!dl3, '"Salvar de novo no Windows App" baixa outra vez');
+      // Abrir por link continua disponível
+      await f.tap('#connHint button.via-link'); await p.waitForTimeout(300);
+      const op = await f.evaluate(() => window.__opened);
+      ok(op.length === 1 && op[0].protocol === 'rdp:' && parseRdp(op[0].href).username === 'hugo' && parseRdp(op[0].href).domain === 'EMPRESA', '"Abrir por link" abre o rdp: com usuário e domínio', JSON.stringify(op));
+      ok(op[0] && op[0].activation !== false, 'link aberto dentro do toque');
+      // mudar uma opção pede salvar de novo
+      await f.selectOption('#serverForm select[name=resolution]', 'full').catch(() => {});
+      const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connectFromForm')]);
+      ok(!!dl4, 'mudou a resolução: baixa de novo para atualizar no Windows App');
     }
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
@@ -167,9 +204,8 @@ async function rotateIfAsked(p) {
     ok(manifest.name === 'Stellma' && manifest.display === 'standalone', 'manifest para Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
-    await p.tap('#connectFromForm'); await p.waitForTimeout(300); await rotateIfAsked(p);
-    const o = (await p.evaluate(() => window.__opened))[0];
-    ok(o && o.protocol === 'rdp:' && o.target === '' && parseRdp(o.href)['full address'] === '10.0.0.5:3389', 'Conectar abre rdp: direto na página', JSON.stringify(o));
+    const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.tap('#connectFromForm')]);
+    ok(dl4 && /\.rdp$/.test(dl4.suggestedFilename()), 'Conectar já baixa o .rdp para o Windows App', dl4 && dl4.suggestedFilename());
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
     await ctx.close();
   }
@@ -185,7 +221,9 @@ async function rotateIfAsked(p) {
     await p.click('[data-view=conn]');
     const clip = () => p.evaluate(() => navigator.clipboard.readText());
     const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('stellma.connections') || 'null'));
-    const lastRdp = async () => parseRdp((await p.evaluate(() => window.__opened)).slice(-1)[0].href);
+    const lastRdp = async () => { const e = (await p.evaluate(() => window.__events)).slice(-1)[0]; return e.kind === 'file' ? parseRdpFile(e.rec.text) : parseRdp(e.href); };
+    // cada Conectar como se fosse a primeira vez no aparelho (o iPhone baixa o .rdp para salvar no Windows App)
+    const connRow = async (name) => { await p.evaluate(() => localStorage.removeItem('stellma.savedInApp')); await row(name).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(400); };
     const row = (name) => p.locator('#tree .node.server', { hasText: name });
     const groupHead = (name) => p.locator('#tree .node.group', { hasText: name });
 
@@ -258,26 +296,26 @@ async function rotateIfAsked(p) {
     ok(a2.resolution === '1920x1080' && a2.multimon && a2.drives && a2.admin && a2.audio === 'remote' && a2.gateway === 'rdgw.xyz.com.br', 'opções do ADDDS02 salvas');
 
     // Conectar: cada servidor com a sua credencial
-    await row('SRV01').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
+    await connRow('SRV01');
     let q = await lastRdp();
     ok(q['full address'] === '10.1.10.1:3389' && q.username === 'hugo' && q.domain === 'EMPRESA', 'SRV01 conecta com a credencial Hugo', JSON.stringify(q));
-    await row('10.1.10.2').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
+    await connRow('10.1.10.2');
     q = await lastRdp();
     ok(q.username === 'admin' && q.domain === 'GTO', '10.1.10.2 conecta com a padrão do grupo (Admin GTO)');
     ok((await clip()) === 'S3nha!GTO', 'senha da credencial copiada ao conectar');
-    await row('ADDDS02').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
+    await connRow('ADDDS02');
     q = await lastRdp();
     ok(q['full address'] === '10.1.2.3:3389' && !q.username, 'ADDDS02 sem credencial no grupo não herda outra');
-    ok(q.audiomode === '1' && q.gatewayhostname === 'rdgw.xyz.com.br', 'no iPhone o link leva som e gateway', JSON.stringify(q));
-    await row('FS-APP').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
+    ok(q.audiomode === '1' && q.gatewayhostname === 'rdgw.xyz.com.br', 'no iPhone o .rdp leva som e gateway', JSON.stringify(q));
+    await connRow('FS-APP');
     ok(!(await lastRdp()).username, 'subgrupo sem credencial e grupo de cima sem credencial: conecta sem usuário');
 
     // Trocar a padrão do grupo não muda quem escolheu outra
     await groupHead('Grupo GTO').getByRole('button', { name: 'Editar' }).click();
     await p.selectOption('#groupForm select[name=credentialId]', id('Suporte')); await p.click('#groupForm button[type=submit]'); await p.waitForTimeout(200);
-    await row('10.1.10.2').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
+    await connRow('10.1.10.2');
     ok((await lastRdp()).username === 'suporte', 'trocar a padrão do grupo muda quem usa a padrão');
-    await row('SRV01').getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300); await rotateIfAsked(p);
+    await connRow('SRV01');
     ok((await lastRdp()).username === 'hugo', 'SRV01 continua com a credencial dele (não fica amarrado)');
 
     // Editar servidor: voltar para a padrão do grupo

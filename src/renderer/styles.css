@@ -169,3 +169,4 @@ body.sheet-open { overflow: hidden; }
 .node .status.wait { border-style: dashed; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 #vaultRememberRow { margin: 10px 0; }
+.steps { margin: 10px 0 0; padding-left: 20px; color: var(--text, inherit); font-size: 14px; line-height: 1.5; }
