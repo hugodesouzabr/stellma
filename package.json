@@ -12,7 +12,8 @@
     "dist:mac": "electron-builder --mac zip --x64 --arm64",
     "dist": "electron-builder",
     "build:web": "node scripts/build-web.js",
-    "test": "node tests/run-tests.js"
+    "test": "node tests/run-tests.js",
+    "test:windows": "node tests/windows-web-tests.js"
   },
   "build": {
     "appId": "com.stellma.desktop",

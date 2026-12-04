@@ -1,0 +1,128 @@
+// Testes da versão web no Windows (Edge e Chrome), sem instalar nada.
+// Rodar: node tests/windows-web-tests.js   (gera o site antes com npm run build:web)
+// Serve a pasta docs/ (o mesmo que o GitHub Pages publica) e simula um PC com Windows.
+const { chromium } = require('playwright');
+const http = require('http'); const fs = require('fs'); const path = require('path');
+const DOCS = path.join(__dirname, '..', 'docs');
+let pass = 0, fail = 0;
+const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, extra); } };
+
+const UAS = {
+  Edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+  Chrome: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+};
+// Registra os links de sistema (ms-settings:, windowsdefender: ...) em vez de abrir
+const CAPTURE = () => {
+  Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+  window.__opened = [];
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a');
+    if (a && /^(rdp|ssh|vnc|ms-|windowsdefender)/i.test(a.getAttribute('href') || '')) { e.preventDefault(); window.__opened.push(a.getAttribute('href')); }
+  }, true);
+};
+
+function serve() {
+  return new Promise((res) => {
+    const srv = http.createServer((req, resp) => {
+      const f = path.join(DOCS, decodeURIComponent(req.url.split('?')[0]).replace(/^\//, '') || 'index.html');
+      if (!f.startsWith(DOCS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { resp.statusCode = 404; return resp.end(); }
+      resp.setHeader('content-type', f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream');
+      fs.createReadStream(f).pipe(resp);
+    }).listen(0, '127.0.0.1', () => res(srv));
+  });
+}
+
+(async () => {
+  require('child_process').execSync('node ' + path.join(__dirname, '..', 'scripts', 'build-web.js'));
+  const srv = await serve(); const base = `http://localhost:${srv.address().port}/`;
+  const b = await chromium.launch();
+
+  for (const [browser, ua] of Object.entries(UAS)) {
+    console.log(`\n${browser} no Windows`);
+    const ctx = await b.newContext({ userAgent: ua, viewport: { width: 1366, height: 768 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.addInitScript(CAPTURE);
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(base); await p.waitForTimeout(400);
+    const clip = () => p.evaluate(() => navigator.clipboard.readText());
+    const download = async (action) => { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), action()]); return { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') }; };
+
+    ok((await p.textContent('#osBadge')).includes('Windows · versão web'), 'detecta Windows');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
+
+    // Configurações do Windows por link
+    await p.click('[data-view=tools]');
+    for (const [label, uri] of [['Configurações', 'ms-settings:'], ['Área de Trabalho Remota (ativar)', 'ms-settings:remotedesktop'], ['Windows Update', 'ms-settings:windowsupdate'], ['Segurança do Windows', 'windowsdefender:']]) {
+      await p.click(`#toolGrid button:text-is("${label}")`);
+      ok((await p.evaluate(() => window.__opened.slice(-1)[0])) === uri, `"${label}" abre ${uri}`);
+    }
+
+    // Credencial com senha, grupo e servidor RDP
+    await p.click('[data-view=conn]');
+    await p.click('#newCredBtn');
+    await p.fill('#credForm [name=name]', 'Admin GTO'); await p.fill('#credForm [name=user]', 'hugo'); await p.fill('#credForm [name=domain]', 'EMPRESA');
+    await p.fill('#credForm [name=password]', 'S3nha forte!');
+    await p.click('#credForm button[type=submit]');
+    await p.fill('#vaultForm [name=master]', 'mestra123'); await p.fill('#vaultForm [name=confirm]', 'mestra123');
+    await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(300);
+    await p.click('#newGroupBtn'); await p.fill('#groupForm [name=name]', 'Grupo GTO');
+    await p.selectOption('#groupForm [name=credentialId]', await p.evaluate(() => window.stellmaConnections.data.credentials[0].id));
+    await p.click('#groupForm button[type=submit]'); await p.waitForTimeout(200);
+    await p.click('.node.group button[title^="Adicionar servidor"]');
+    await p.fill('#serverForm [name=name]', 'ADDDS01'); await p.fill('#serverForm [name=host]', '10.1.2.1');
+    await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(200);
+
+    let f = await download(() => p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'));
+    ok(f.name === 'ADDDS01.rdp', 'Conectar baixa ADDDS01.rdp', f.name);
+    ok(f.text.includes('full address:s:10.1.2.1') && f.text.includes('username:s:EMPRESA\\hugo'), '.rdp com servidor e usuário da credencial do grupo');
+    ok(f.text.includes('prompt for credentials:i:0'), '.rdp usa a senha lembrada pelo Windows (não pergunta de novo)');
+    ok(!f.text.includes('S3nha'), 'a senha não vai para o arquivo');
+    ok((await clip()) === 'S3nha forte!', 'senha copiada para colar na primeira vez');
+    ok((await p.textContent('#listHint')).includes('Lembrar-me'), 'explica o "Lembrar-me" do Windows');
+
+    // Depois de recarregar, o cofre está bloqueado: baixa o .rdp e oferece copiar a senha
+    await p.reload(); await p.waitForTimeout(400); await p.click('[data-view=conn]');
+    await p.evaluate(() => navigator.clipboard.writeText('-'));
+    f = await download(() => p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'));
+    ok(f.name === 'ADDDS01.rdp' && (await clip()) === '-', 'com o cofre bloqueado, baixa o .rdp sem pedir a senha mestra');
+    await p.click('#listHint button:has-text("Copiar senha")');
+    await p.fill('#vaultForm [name=master]', 'mestra123'); await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(800);
+    ok((await clip()) === 'S3nha forte!', '"Copiar senha" pede a senha mestra e copia');
+
+    // SSH: comando copiado e .bat que abre o Prompt já conectando
+    await p.click('#newServerBtn');
+    await p.fill('#serverForm [name=host]', '10.0.0.9'); await p.fill('#serverForm [name=port]', '2222');
+    await p.selectOption('#serverForm [name=type]', 'ssh');
+    await p.selectOption('#serverForm [name=credentialId]', 'manual'); await p.fill('#serverForm [name=user]', 'root');
+    await p.click('#connectFromForm'); await p.waitForTimeout(300);
+    ok((await clip()) === 'ssh -p 2222 root@10.0.0.9', 'SSH copia o comando');
+    f = await download(() => p.click('#connHint button.save-file'));
+    ok(f.name === 'ssh-root_10.0.0.9.bat' && f.text.includes('ssh -p 2222 root@10.0.0.9\r\n'), 'SSH baixa .bat que conecta', f.name);
+    await p.keyboard.press('Escape');
+
+    // Comandos: biblioteca do Windows com .bat
+    await p.click('[data-view=term]');
+    ok((await p.inputValue('#cmdOs')) === 'win32', 'biblioteca de comandos já no Windows');
+    await p.fill('#cmdHost', '10.1.2.1');
+    f = await download(() => p.click('#cmdLib .card.cmd:has-text("10.1.2.1") button:text-is(".bat")'));
+    ok(f.name.endsWith('.bat') && f.text.includes('10.1.2.1'), 'comando vira .bat com o host', f.name);
+
+    ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
+    await ctx.close();
+  }
+
+  // Mac continua pedindo a senha no Windows App (não muda)
+  console.log('\nMac (não muda)');
+  {
+    const ctx = await b.newContext({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', acceptDownloads: true });
+    await ctx.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
+    const p = await ctx.newPage(); await p.goto(base); await p.waitForTimeout(300);
+    await p.click('[data-view=conn]'); await p.click('#newServerBtn'); await p.fill('#serverForm [name=host]', '10.0.0.5');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#connectFromForm')]);
+    ok(fs.readFileSync(await dl.path(), 'utf8').includes('prompt for credentials:i:1'), 'no Mac o .rdp continua como antes');
+    await ctx.close();
+  }
+
+  await b.close(); srv.close();
+  console.log(`\n${pass} passaram, ${fail} falharam`);
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

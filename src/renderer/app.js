@@ -106,6 +106,12 @@ async function openConnection(c, box) {
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
+  if (r.file && api.canDownload) {
+    const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+    const f = document.createElement('button'); f.type = 'button'; f.className = 'primary save-file'; f.textContent = r.file.label || 'Baixar';
+    f.onclick = () => { api.download(r.file.name, r.file.text, r.file.type); toast('Baixado. Dê dois cliques no arquivo para abrir.'); };
+    wrap.appendChild(f); box.appendChild(wrap);
+  }
   if (r.fileMode || r.savedInApp) { appSaveActions(c, box, r); return r; }
   if (r.uri) {
     const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';

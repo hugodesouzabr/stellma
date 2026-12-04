@@ -107,7 +107,7 @@
       if (!USER_RE.test(user || '')) return fail('Usuário inválido');
       if (opts.gateway && !HOST_RE.test(opts.gateway)) return fail('Gateway inválido');
       if (!opts.resolution) opts = { ...opts, resolution: opts.fullscreen === false ? 'fit' : 'full' }; // formato antigo
-      const fileText = window.StellmaRdp.buildRdpFile(opts);
+      const fileText = window.StellmaRdp.buildRdpFile(platform === 'win32' ? { ...opts, promptCredentials: false } : opts);
       const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
@@ -132,7 +132,7 @@
       download(file, fileText, 'application/x-rdp');
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
-        : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });
+        : `Baixado ${file}. Clique no arquivo baixado para conectar. Na primeira vez marque "Lembrar-me" na janela de senha do Windows: nas próximas, entra direto.` });
     },
 
     openSsh: async ({ host, port, user }) => {
@@ -141,6 +141,12 @@
       const cmd = `ssh ${port ? '-p ' + port + ' ' : ''}${target}`;
       await copy(cmd);
       if (platform === 'darwin' || mobile) { const uri = `ssh://${target}${port ? ':' + port : ''}`; openUri(uri); return ok({ uri, uriLabel: 'Abrir no app de SSH', hint: mobile ? 'Abrindo no app de SSH (ex.: Termius). Comando também copiado.' : 'Abrindo no Terminal (comando também copiado).' }); }
+      if (platform === 'win32' && !embedded) {
+        // Windows 10/11 já trazem o cliente ssh: um .bat abre o Prompt de Comando já conectando
+        const bat = `@echo off\r\nREM Gerado pelo Stellma: SSH ${target}\r\ntitle SSH ${target}\r\n${cmd}\r\npause\r\n`;
+        return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal, ou baixe o .bat e dê dois cliques.`,
+          file: { name: `ssh-${target.replace(/[^A-Za-z0-9._-]+/g, '_')}.bat`, text: bat, type: 'application/x-bat', label: 'Abrir no Prompt (.bat)' } });
+      }
       return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
     },
 
