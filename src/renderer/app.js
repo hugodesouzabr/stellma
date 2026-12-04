@@ -39,7 +39,7 @@ async function loadInfo() {
   const r = await api.info(); if (r.ok) info = r;
   $('#osBadge').textContent = `${info.platformName} · ${WEB ? 'versão web' : 'app desktop'}`;
   const rows = [
-    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', info.hostname],
+    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', WEB ? '' : info.hostname],
     ['Usuário', info.user], ['Navegador', info.browser], ['Processador', info.cpus], ['Memória', info.memory], ['Tela', info.screen],
     ['Conexão', info.online], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
     ['Ligado há', info.uptime], ['IPs', (info.ips || []).join('\n')],
