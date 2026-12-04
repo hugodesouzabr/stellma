@@ -501,6 +501,14 @@ body.sheet-open { overflow: hidden; }
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // Entrega um arquivo pela folha "Compartilhar" do aparelho (ex.: escolher Windows App no iPhone); sem suporte, baixa.
+  async function shareFile(name, text, type = 'application/x-rdp') {
+    try {
+      const f = new File([text], name, { type });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return 'shared'; }
+    } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+    download(name, text, type); return 'downloaded';
+  }
   function download(name, text, type = 'application/octet-stream') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -543,7 +551,7 @@ body.sheet-open { overflow: hidden; }
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, shareFile, rdpUri,
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -571,7 +579,7 @@ body.sheet-open { overflow: hidden; }
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
         openUri(uri);
         const variants = [];
-        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
+        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       download(file, fileText, 'application/x-rdp');
@@ -808,6 +816,12 @@ async function openConnection(c, box) {
     for (const [label, uri] of r.variants || []) {
       if (uri === r.uri) continue;
       const v = document.createElement('a'); v.className = 'button'; v.href = uri; v.textContent = label; if (api.embedded) { v.target = '_blank'; v.rel = 'noopener'; } wrap.appendChild(v);
+    }
+    if (r.rdpFile && api.shareFile) {
+      const f = document.createElement('button'); f.type = 'button'; f.className = 'share-rdp'; f.textContent = 'Salvar no Windows App';
+      f.title = 'Envia um arquivo .rdp: no iPhone escolha "Windows App" na lista. Com "Sempre importar arquivos RDP" ligado no app, o servidor fica salvo lá.';
+      f.onclick = async () => { const how = await api.shareFile(r.rdpFile.name, r.rdpFile.text); if (how === 'downloaded') toast(`Baixado ${r.rdpFile.name}: abra em Arquivos e compartilhe com o Windows App.`); };
+      wrap.appendChild(f);
     }
     if (r.copyHost) { const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Copiar endereço'; c.onclick = () => copyText(r.copyHost); wrap.appendChild(c); }
     box.appendChild(wrap);
