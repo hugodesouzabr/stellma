@@ -52,6 +52,14 @@ const CAPTURE = () => {
   }, true);
 };
 
+// Abre "+ Nova conexão" e preenche host e usuário digitado (sem credencial cadastrada)
+async function quickConn(f, host, user) {
+  await f.click('[data-view=conn]'); await f.click('#newConnBtn');
+  await f.fill('#connForm input[name=host]', host);
+  await f.selectOption('#connForm select[name=credentialId]', 'manual');
+  await f.fill('#connForm input[name=user]', user);
+}
+
 (async () => {
   require('child_process').execSync('node ' + path.join(__dirname, '..', 'scripts', 'build-web.js'));
   const srv = await serve(); const base = `http://localhost:${srv.address().port}`;
@@ -87,9 +95,8 @@ const CAPTURE = () => {
     ok(!!f, 'página carregou');
     ok((await f.textContent('#osBadge')).includes('iPhone'), 'detecta iPhone');
     ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
-    await f.click('[data-view=conn]');
-    await f.fill('input[name=host]', '10.0.0.5'); await f.fill('input[name=user]', 'EMPRESA\\hugo');
-    await f.tap('#connForm button[type=submit]'); await p.waitForTimeout(300);
+    await quickConn(f, '10.0.0.5', 'EMPRESA\\hugo');
+    await f.tap('#connectNowBtn'); await p.waitForTimeout(300);
     let opened = await f.evaluate(() => window.__opened);
     ok(opened.length === 1, 'tocar em Conectar abre um link rdp', JSON.stringify(opened));
     ok(opened[0] && opened[0].protocol === 'rdp:', 'o navegador reconhece o link como rdp:', JSON.stringify(opened[0]));
@@ -116,8 +123,8 @@ const CAPTURE = () => {
     const ctx = await b.newContext({ userAgent: ua, acceptDownloads: true });
     await ctx.addInitScript((pl) => Object.defineProperty(navigator, 'platform', { get: () => pl }), plat);
     const p = await ctx.newPage(); await p.goto(base + '/stellma-web.html'); await p.waitForTimeout(500);
-    await p.click('[data-view=conn]'); await p.fill('input[name=host]', '10.0.0.5'); await p.fill('input[name=user]', 'EMPRESA\\hugo');
-    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#connForm button[type=submit]')]);
+    await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#connectNowBtn')]);
     const txt = fs.readFileSync(await dl.path(), 'utf8');
     ok(dl.suggestedFilename().endsWith('.rdp') && txt.includes('full address:s:10.0.0.5') && txt.includes('username:s:EMPRESA\\hugo'), 'baixa arquivo .rdp correto');
     ok((await p.locator('#toolGrid .tile').count()) > 0, 'atalhos do sistema aparecem');
@@ -136,11 +143,131 @@ const CAPTURE = () => {
     const manifest = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
     ok(manifest.name === 'Stellma' && manifest.display === 'standalone', 'manifest para Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
-    await p.click('[data-view=conn]'); await p.fill('input[name=host]', '10.0.0.5'); await p.fill('input[name=user]', 'EMPRESA\\hugo');
-    await p.tap('#connForm button[type=submit]'); await p.waitForTimeout(300);
+    await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
+    await p.tap('#connectNowBtn'); await p.waitForTimeout(300);
     const o = (await p.evaluate(() => window.__opened))[0];
     ok(o && o.protocol === 'rdp:' && o.target === '' && parseRdp(o.href)['full address'] === '10.0.0.5:3389', 'Conectar abre rdp: direto na página', JSON.stringify(o));
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
+    await ctx.close();
+  }
+
+  // ---------- 5. Credenciais e grupos ----------
+  console.log('\n5. Credenciais (individual e de grupo) e grupos de conexões');
+  {
+    const ctx = await b.newContext({ ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] });
+    await ctx.addInitScript(CAPTURE);
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(base + '/site/'); await p.waitForTimeout(500);
+    await p.click('[data-view=conn]');
+    const clip = () => p.evaluate(() => navigator.clipboard.readText());
+    const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('stellma.connections') || 'null'));
+
+    // credencial de grupo com senha (cria a senha mestra)
+    await p.click('#newCredBtn');
+    await p.fill('#credForm input[name=name]', 'Admin Filial'); await p.selectOption('#credForm select[name=scope]', 'group');
+    await p.fill('#credForm input[name=user]', 'admin'); await p.fill('#credForm input[name=domain]', 'FILIAL');
+    await p.fill('#credForm input[name=password]', 'S3nha!Forte');
+    await p.click('#credForm button[type=submit]');
+    ok(await p.isVisible('#vaultForm') && await p.isVisible('#vaultConfirmRow'), 'primeira senha pede para criar a senha mestra');
+    await p.fill('#vaultForm input[name=master]', 'mestra123'); await p.fill('#vaultForm input[name=confirm]', 'mestra123');
+    await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(800);
+    let d = await stored();
+    ok(d.credentials.length === 1 && d.credentials[0].secret && d.vault, 'credencial salva com senha criptografada');
+    ok(!JSON.stringify(d).includes('S3nha!Forte') && !JSON.stringify(d).includes('mestra123'), 'nenhuma senha em texto puro no armazenamento');
+
+    // credencial individual sem senha
+    await p.click('#newCredBtn');
+    await p.fill('#credForm input[name=name]', 'Hugo'); await p.fill('#credForm input[name=user]', 'EMPRESA\\hugo');
+    await p.click('#credForm button[type=submit]'); await p.waitForTimeout(300);
+    d = await stored();
+    const hugo = d.credentials.find((c) => c.name === 'Hugo'); const admin = d.credentials.find((c) => c.name === 'Admin Filial');
+    ok(hugo && hugo.user === 'hugo' && hugo.domain === 'EMPRESA' && hugo.scope === 'individual', 'credencial individual separa DOMINIO\\usuario');
+
+    // grupo de conexões em lote, vinculado à credencial de grupo
+    await p.click('#newConnBtn'); await p.locator('#connForm .seg label', { hasText: 'Grupo de conexões' }).click();
+    await p.fill('#connForm input[name=groupName]', 'Filial Centro');
+    await p.selectOption('#connForm select[name=groupCredentialId]', admin.id);
+    await p.fill('#connForm textarea[name=batchList]', 'Caixa 01; 10.0.1.11\nCaixa 02; 10.0.1.12:3390\n10.0.1.20');
+    await p.click('#saveConnBtn'); await p.waitForTimeout(300);
+    d = await stored();
+    const g = d.groups.find((x) => x.name === 'Filial Centro');
+    const inGroup = d.connections.filter((c) => c.groupId === g.id);
+    ok(g && g.credentialId === admin.id && inGroup.length === 3, 'grupo criado com 3 conexões e credencial do grupo');
+    ok(inGroup.every((c) => c.credentialId === '') && inGroup[1].port === '3390' && inGroup[2].name === '10.0.1.20', 'conexões herdam a credencial do grupo, porta e nome lidos certo');
+    ok((await p.locator('details.group .conn').count()) === 3, 'grupo aparece com as 3 conexões');
+
+    // linha inválida no lote é recusada
+    await p.click('#newConnBtn'); await p.locator('#connForm .seg label', { hasText: 'Grupo de conexões' }).click();
+    await p.fill('#connForm input[name=groupName]', 'Ruim'); await p.fill('#connForm textarea[name=batchList]', 'x; host com espaço');
+    await p.click('#saveConnBtn'); await p.waitForTimeout(200);
+    ok((await stored()).groups.length === 1, 'lote com host inválido não cria grupo');
+    await p.click('#cancelConnBtn');
+
+    // conexão individual vinculada a credencial já cadastrada
+    await p.click('#newConnBtn');
+    ok(!(await p.isVisible('#connForm textarea[name=batchList]')) && await p.isVisible('#connForm input[name=host]'), 'modo individual esconde os campos de lote');
+    await p.screenshot({ path: '/tmp/claude-0/shots/form-iphone.png' });
+    await p.fill('#connForm input[name=name]', 'Servidor ERP'); await p.fill('#connForm input[name=host]', 'erp.empresa.local');
+    await p.selectOption('#connForm select[name=credentialId]', hugo.id);
+    await p.click('#saveConnBtn'); await p.waitForTimeout(200);
+    d = await stored();
+    const erp = d.connections.find((c) => c.name === 'Servidor ERP');
+    ok(erp && erp.credentialId === hugo.id && !erp.groupId, 'conexão individual vinculada à credencial "Hugo"');
+
+    // conexão nova dentro do grupo existente, herdando a credencial
+    await p.click('#newConnBtn');
+    await p.fill('#connForm input[name=host]', '10.0.1.30');
+    await p.selectOption('#connForm select[name=groupId]', g.id);
+    const opt0 = await p.$eval('#connForm select[name=credentialId]', (s) => s.options[0].textContent);
+    ok(opt0.includes('Usar a do grupo (Admin Filial)'), 'no grupo, a primeira opção é usar a credencial do grupo');
+    await p.click('#saveConnBtn'); await p.waitForTimeout(200);
+    ok((await stored()).connections.filter((c) => c.groupId === g.id).length === 4, 'conexão adicionada ao grupo');
+
+    // conectar pelo grupo: link rdp com usuário/domínio da credencial do grupo + senha copiada
+    await p.locator('details.group .conn', { hasText: 'Caixa 02' }).getByRole('button', { name: 'Conectar' }).tap();
+    await p.waitForTimeout(400);
+    let o = (await p.evaluate(() => window.__opened)).slice(-1)[0];
+    let q = o && parseRdp(o.href);
+    ok(q && q['full address'] === '10.0.1.12:3390' && q.username === 'admin' && q.domain === 'FILIAL', 'Conectar no grupo usa a credencial do grupo', JSON.stringify(q));
+    ok((await clip()) === 'S3nha!Forte', 'senha copiada automaticamente ao conectar');
+
+    // conectar a conexão individual
+    await p.locator('.conn', { hasText: 'Servidor ERP' }).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    q = parseRdp((await p.evaluate(() => window.__opened)).slice(-1)[0].href);
+    ok(q.username === 'hugo' && q.domain === 'EMPRESA', 'Conectar na individual usa a credencial vinculada');
+
+    // trocar a credencial do grupo muda todas as conexões do grupo
+    await p.selectOption('details.group .groupbar select', hugo.id); await p.waitForTimeout(200);
+    await p.locator('details.group .conn', { hasText: 'Caixa 01' }).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(300);
+    q = parseRdp((await p.evaluate(() => window.__opened)).slice(-1)[0].href);
+    ok(q.username === 'hugo' && q.domain === 'EMPRESA', 'trocar a credencial do grupo vale para todas as conexões dele');
+    await p.selectOption('details.group .groupbar select', admin.id); await p.waitForTimeout(200);
+
+    // recarregar: dados ficam, senhas bloqueadas até digitar a senha mestra
+    await p.reload(); await p.waitForTimeout(500); await p.click('[data-view=conn]');
+    ok((await p.locator('details.group .conn').count()) === 4 && (await p.locator('#credList .conn').count()) === 2, 'tudo continua salvo após recarregar');
+    await p.evaluate(() => navigator.clipboard.writeText('-'));
+    await p.locator('#credList .conn', { hasText: 'Admin Filial' }).getByRole('button', { name: 'Copiar senha' }).click();
+    ok(await p.isVisible('#vaultForm') && !(await p.isVisible('#vaultConfirmRow')), 'após recarregar, pede a senha mestra');
+    await p.fill('#vaultForm input[name=master]', 'errada'); await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(800);
+    ok((await clip()) === '-' && (await p.textContent('#toast')).includes('incorreta'), 'senha mestra errada não libera nada');
+    await p.fill('#vaultForm input[name=master]', 'mestra123'); await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(1200);
+    ok((await clip()) === 'S3nha!Forte', 'senha mestra certa copia a senha');
+
+    // remover credencial: conexões voltam para "sem credencial" / herdar do grupo
+    const credRow = p.locator('#credList .conn', { hasText: 'Hugo' });
+    await credRow.getByRole('button', { name: 'Remover' }).click(); await credRow.getByRole('button', { name: 'Confirmar' }).click(); await p.waitForTimeout(200);
+    d = await stored();
+    ok(d.credentials.length === 1 && d.connections.find((c) => c.name === 'Servidor ERP').credentialId === 'none', 'remover credencial desvincula as conexões (em dois toques)');
+
+    // migração do formato antigo
+    await p.evaluate(() => localStorage.setItem('stellma.connections', JSON.stringify([{ id: 1, name: 'Antigo', type: 'rdp', host: '10.9.9.9', user: 'X\\y' }])));
+    await p.reload(); await p.waitForTimeout(500); await p.click('[data-view=conn]');
+    ok((await p.locator('.conn', { hasText: 'Antigo' }).count()) === 1 && (await p.textContent('#connList')).includes('X\\y'), 'favoritos antigos continuam funcionando');
+
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral no iPhone');
+    await p.screenshot({ path: '/tmp/claude-0/shots/creds-iphone.png', fullPage: true });
+    ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
   }
 

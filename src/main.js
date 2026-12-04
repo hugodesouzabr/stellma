@@ -50,7 +50,7 @@ handle('cmd:run', ({ command, cwd }) => {
 });
 handle('cmd:kill', (id) => integ.killCommand(id));
 handle('conn:list', () => ({ list: loadStore() }));
-handle('conn:save', (list) => { saveStore(Array.isArray(list) ? list : []); return {}; });
+handle('conn:save', (d) => { saveStore(d && typeof d === 'object' ? d : {}); return {}; });
 handle('dialog:folder', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
   return { path: r.canceled ? null : r.filePaths[0] };

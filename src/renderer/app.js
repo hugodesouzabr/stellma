@@ -67,17 +67,11 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
   return call(() => api.openTool(q));
 }));
 
-// ---------- conexões ----------
-let conns = [];
-function formData() {
-  const f = new FormData($('#connForm'));
-  return { name: f.get('name') || f.get('host'), type: f.get('type'), host: f.get('host').trim(), port: f.get('port').trim(),
-    user: f.get('user').trim(), fullscreen: !!f.get('fullscreen'), multimon: !!f.get('multimon') };
-}
-async function connect(c) {
+// ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
+async function connect(c, box = $('#connHint')) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
-  const box = $('#connHint'); if (!r?.ok || !box) return;
+  if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
   if (r.uri) {
     const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
@@ -92,39 +86,8 @@ async function connect(c) {
     if (r.copyHost) { const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Copiar endereço'; c.onclick = () => copyText(r.copyHost); wrap.appendChild(c); }
     box.appendChild(wrap);
   }
+  return r;
 }
-$('#connForm').addEventListener('submit', (e) => { e.preventDefault(); connect(formData()); });
-$('#saveConn').addEventListener('click', async () => {
-  const c = formData(); if (!c.host) return toast('Informe o host', true);
-  conns.push({ ...c, id: Date.now() }); await persist(); toast('Salvo nos favoritos');
-});
-async function persist() { await api.saveConnections(conns); renderConns(); }
-function renderConns() {
-  const box = $('#connList'); box.innerHTML = '';
-  if (!conns.length) { box.innerHTML = '<p class="muted">Nenhuma conexão salva ainda.</p>'; return; }
-  for (const c of conns) {
-    const row = document.createElement('div'); row.className = 'card conn';
-    row.innerHTML = '<span class="pill"></span><div class="meta"><strong></strong><small></small></div><button class="primary">Conectar</button><button class="ghost">Remover</button>';
-    row.querySelector('.pill').textContent = c.type.toUpperCase();
-    row.querySelector('strong').textContent = c.name;
-    row.querySelector('small').textContent = `${c.user ? c.user + ' @ ' : ''}${c.host}${c.port ? ':' + c.port : ''}`;
-    row.querySelector('.primary').onclick = () => connect(c);
-    row.querySelector('.ghost').onclick = () => { conns = conns.filter((x) => x.id !== c.id); persist(); };
-    box.appendChild(row);
-  }
-}
-async function loadConns() { const r = await api.listConnections(); conns = r.list || []; renderConns(); }
-$('#exportConns').addEventListener('click', () => {
-  const text = JSON.stringify(conns, null, 2);
-  if (api.download) api.download('stellma-favoritos.json', text, 'application/json');
-  else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = 'stellma-favoritos.json'; a.click(); }
-});
-$('#importConns').addEventListener('change', async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  try { const list = JSON.parse(await f.text()); if (!Array.isArray(list)) throw 0; conns = list; await persist(); toast(`${list.length} favoritos importados`); }
-  catch { toast('Arquivo inválido', true); }
-  e.target.value = '';
-});
 
 // ---------- comandos ----------
 function buildTermButtons() {
@@ -254,4 +217,4 @@ if (!WEB) {
   $('#openClaude').addEventListener('click', () => call(() => api.openClaude({ cwd: $('#claudeDir').value.trim() || undefined }), 'Abrindo Claude Code…'));
 }
 
-loadInfo(); loadConns();
+loadInfo();

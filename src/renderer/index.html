@@ -46,33 +46,111 @@
     <!-- CONEXÕES -->
     <section id="view-conn" class="view">
       <h1>Conexões remotas</h1>
-      <form id="connForm" class="card form">
-        <div class="row">
+      <div class="toolbar">
+        <button type="button" class="primary" id="newConnBtn">+ Nova conexão</button>
+        <button type="button" id="newCredBtn">+ Nova credencial</button>
+        <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
+      </div>
+
+      <!-- formulário de conexão -->
+      <form id="connForm" class="card form" hidden>
+        <div class="seg" role="tablist">
+          <label><input type="radio" name="mode" value="single" checked> Conexão individual</label>
+          <label><input type="radio" name="mode" value="batch"> Grupo de conexões</label>
+        </div>
+        <input type="hidden" name="id">
+        <div class="row only-single">
           <label>Nome<input name="name" placeholder="Servidor do escritório"></label>
           <label>Tipo
             <select name="type"><option value="rdp">RDP (Área de Trabalho Remota)</option><option value="ssh">SSH</option><option value="vnc">VNC / Compartilhamento de Tela</option></select>
           </label>
         </div>
-        <div class="row">
-          <label>Host / IP<input name="host" required placeholder="192.168.0.10"></label>
+        <div class="row only-single">
+          <label>Host / IP<input name="host" placeholder="192.168.0.10"></label>
           <label class="narrow">Porta<input name="port" placeholder="padrão" inputmode="numeric"></label>
-          <label>Usuário<input name="user" placeholder="DOMINIO\usuario"></label>
         </div>
-        <div class="row">
+        <div class="row only-single">
+          <label>Grupo<select name="groupId"></select></label>
+          <label>Credencial<select name="credentialId"></select></label>
+        </div>
+        <div class="row only-single" id="manualUserRow" hidden>
+          <label>Usuário (sem cadastrar credencial)<input name="user" placeholder="DOMINIO\usuario"></label>
+        </div>
+        <div class="row only-single" id="newGroupRow" hidden>
+          <label>Nome do novo grupo<input name="newGroupName" placeholder="Filial Centro"></label>
+        </div>
+
+        <div class="row only-batch">
+          <label>Nome do grupo<input name="groupName" placeholder="Filial Centro"></label>
+          <label>Tipo
+            <select name="batchType"><option value="rdp">RDP</option><option value="ssh">SSH</option><option value="vnc">VNC</option></select>
+          </label>
+        </div>
+        <div class="row only-batch">
+          <label>Credencial do grupo (todas as conexões usam)<select name="groupCredentialId"></select></label>
+        </div>
+        <div class="row only-batch">
+          <label>Conexões do grupo, uma por linha: <code>nome; host[:porta]</code> ou só o host
+            <textarea name="batchList" rows="5" placeholder="Caixa 01; 10.0.1.11&#10;Caixa 02; 10.0.1.12&#10;10.0.1.20:3390"></textarea>
+          </label>
+        </div>
+
+        <div class="row only-single">
           <label class="check"><input type="checkbox" name="fullscreen" checked> Tela cheia (RDP)</label>
           <label class="check"><input type="checkbox" name="multimon"> Vários monitores (RDP)</label>
         </div>
         <div class="actions">
-          <button type="submit" class="primary">Conectar</button>
-          <button type="button" id="saveConn">Salvar nos favoritos</button>
+          <button type="submit" class="primary" id="saveConnBtn">Salvar</button>
+          <button type="button" id="connectNowBtn" class="only-single">Conectar sem salvar</button>
+          <button type="button" class="ghost" id="cancelConnBtn">Cancelar</button>
         </div>
         <p class="hint" id="connHint"></p>
       </form>
-      <h2>Favoritos</h2>
+
+      <!-- formulário de credencial -->
+      <form id="credForm" class="card form" hidden>
+        <input type="hidden" name="id">
+        <div class="row">
+          <label>Nome da credencial<input name="name" required placeholder="Admin da Filial"></label>
+          <label>Uso
+            <select name="scope"><option value="individual">Individual (uma conexão)</option><option value="group">De grupo (várias conexões)</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Usuário<input name="user" required placeholder="usuario"></label>
+          <label>Domínio (opcional)<input name="domain" placeholder="EMPRESA"></label>
+        </div>
+        <div class="row">
+          <label>Senha (opcional, guardada criptografada neste aparelho)<input name="password" type="password" autocomplete="new-password" placeholder="deixe em branco para não guardar"></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Salvar credencial</button>
+          <button type="button" class="ghost" id="cancelCredBtn">Cancelar</button>
+        </div>
+      </form>
+
+      <!-- senha mestra -->
+      <form id="vaultForm" class="card form vault" hidden>
+        <p id="vaultMsg"></p>
+        <div class="row">
+          <label>Senha mestra<input name="master" type="password" autocomplete="current-password"></label>
+          <label id="vaultConfirmRow">Repita a senha mestra<input name="confirm" type="password" autocomplete="new-password"></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Continuar</button>
+          <button type="button" class="ghost" id="cancelVaultBtn">Cancelar</button>
+        </div>
+      </form>
+
+      <p class="hint" id="listHint"></p>
       <div id="connList" class="list"></div>
+
+      <h2>Credenciais</h2>
+      <div id="credList" class="list"></div>
+
       <div class="actions small">
-        <button type="button" id="exportConns">Exportar favoritos</button>
-        <label class="filebtn">Importar favoritos<input type="file" id="importConns" accept=".json" hidden></label>
+        <button type="button" id="exportConns">Exportar tudo</button>
+        <label class="filebtn">Importar<input type="file" id="importConns" accept=".json" hidden></label>
       </div>
     </section>
 
@@ -145,5 +223,6 @@
   <script src="web-api.js"></script>
   <script src="commands.js"></script>
   <script src="app.js"></script>
+  <script src="connections.js"></script>
 </body>
 </html>
