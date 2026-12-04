@@ -9,10 +9,13 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win zip --x64",
-    "dist:mac": "electron-builder --mac zip --x64 --arm64",
+    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
     "dist": "electron-builder",
     "build:web": "node scripts/build-web.js",
-    "test": "node tests/run-tests.js"
+    "test": "node tests/run-tests.js",
+    "dist:mac-zip": "electron-builder --mac zip --x64 --arm64",
+    "test:mac": "node tests/mac-tests.js",
+    "test:desktop": "node tests/desktop-tests.js"
   },
   "build": {
     "appId": "com.stellma.desktop",
@@ -34,13 +37,39 @@
         "zip"
       ],
       "category": "public.app-category.utilities",
-      "identity": null
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "11.0",
+      "artifactName": "Stellma-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "O Stellma abre o Terminal e o Windows App para conectar aos seus servidores.",
+        "NSLocalNetworkUsageDescription": "O Stellma testa se os servidores da sua rede estão respondendo.",
+        "LSApplicationCategoryType": "public.app-category.utilities"
+      }
     },
     "linux": {
       "target": [
         "AppImage"
       ]
-    }
+    },
+    "dmg": {
+      "title": "Stellma ${version}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 200
+        },
+        {
+          "x": 450,
+          "y": 200,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "afterPack": "scripts/mac-adhoc-sign.js"
   },
   "devDependencies": {
     "electron": "33.2.1",

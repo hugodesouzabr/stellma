@@ -5,6 +5,8 @@ const fs = require('fs');
 const integ = require('./integrations');
 
 let win;
+// Testes automatizados usam uma pasta de dados separada
+if (process.env.STELLMA_USER_DATA) app.setPath('userData', process.env.STELLMA_USER_DATA);
 const storeFile = () => path.join(app.getPath('userData'), 'connections.json');
 function loadStore() { try { return JSON.parse(fs.readFileSync(storeFile(), 'utf8')); } catch { return []; } }
 function saveStore(list) { fs.mkdirSync(path.dirname(storeFile()), { recursive: true }); fs.writeFileSync(storeFile(), JSON.stringify(list, null, 2)); }
