@@ -53,6 +53,11 @@
         <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
       </div>
       <div class="searchbar"><input id="treeSearch" type="search" placeholder="Buscar servidor, IP ou grupo" autocomplete="off"></div>
+      <div id="winDirect" class="card win-direct" hidden>
+        <p id="winDirectMsg"></p>
+        <div class="actions" id="winDirectActions"></div>
+        <p class="hint" id="winDirectHelp" hidden></p>
+      </div>
       <div id="listHint" class="hint"></div>
       <div id="tree" class="tree" role="tree"></div>
 
@@ -243,6 +248,7 @@
   </div>
   <div id="toast" class="toast" hidden></div>
   <script src="rdp-options.js"></script>
+  <script src="windows-direct.js"></script>
   <script src="web-api.js"></script>
   <script src="commands.js"></script>
   <script src="app.js"></script>

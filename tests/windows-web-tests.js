@@ -23,7 +23,7 @@ const CAPTURE = () => {
   window.__opened = [];
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a');
-    if (a && /^(rdp|ssh|vnc|ms-|windowsdefender)/i.test(a.getAttribute('href') || '')) { e.preventDefault(); window.__opened.push(a.getAttribute('href')); }
+    if (a && /^(rdp|ssh|vnc|ms-|windowsdefender|stellma)/i.test(a.getAttribute('href') || '')) { e.preventDefault(); window.__opened.push(a.getAttribute('href')); }
   }, true);
 };
 
@@ -103,6 +103,23 @@ function serve() {
     await p.fill('#vaultForm [name=master]', 'mestra123'); await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(800);
     ok((await clip()) === 'S3nha forte!', '"Copiar senha" pede a senha mestra e copia');
 
+    // Conectar direto no mstsc: ativação única e link stellma:
+    ok(await p.isVisible('#winDirect') && (await p.textContent('#winDirect')).includes('Ativar neste PC'), 'oferece ativar o Conectar direto');
+    f = await download(() => p.click('#winDirect button:has-text("Ativar neste PC")'));
+    ok(f.name === 'ativar-stellma.cmd' && f.text.includes('#=PS=#') && f.text.includes('HKCU:\\Software\\Classes\\stellma') && !f.text.includes('S3nha'), 'baixa ativar-stellma.cmd (registro só do usuário, sem senha)', f.name);
+    ok((await p.textContent('#winDirectHelp')).includes('dois cliques'), 'explica como ativar');
+    const nDown = { n: 0 }; p.on('download', () => nDown.n++);
+    await p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'); await p.waitForTimeout(400);
+    const link = await p.evaluate(() => window.__opened.slice(-1)[0]);
+    ok(/^stellma:rdp\?d=[A-Za-z0-9_-]+$/.test(link || ''), 'Conectar abre o link stellma: (mstsc direto)', link);
+    const decoded = link ? Buffer.from(link.split('d=')[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8') : '';
+    ok(decoded.includes('full address:s:10.1.2.1') && decoded.includes('username:s:EMPRESA\\hugo') && decoded.includes('prompt for credentials:i:0') && !decoded.includes('S3nha'), 'o link leva servidor, usuário e opções, sem a senha');
+    ok(nDown.n === 0, 'não baixa arquivo');
+    f = await download(() => p.click('#listHint button.save-file'));
+    ok(f.name === 'ADDDS01.rdp', 'se não abrir, botão baixa o .rdp');
+    await p.click('#winDirect button:has-text("Desativar")').catch(() => {}); await p.waitForTimeout(300);
+    ok(!(await p.evaluate(() => window.stellma.winDirect.enabled())), 'Desativar volta a baixar o .rdp');
+
     // SSH: comando copiado e .bat que abre o Prompt já conectando
     await p.click('#newServerBtn');
     await p.fill('#serverForm [name=host]', '10.0.0.9'); await p.fill('#serverForm [name=port]', '2222');
@@ -134,6 +151,7 @@ function serve() {
     await p.click('[data-view=conn]'); await p.click('#newServerBtn'); await p.fill('#serverForm [name=host]', '10.0.0.5');
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#connectFromForm')]);
     ok(fs.readFileSync(await dl.path(), 'utf8').includes('prompt for credentials:i:1'), 'no Mac o .rdp continua como antes');
+    ok(await p.isHidden('#winDirect'), 'no Mac não aparece a ativação do Windows');
     await ctx.close();
   }
 

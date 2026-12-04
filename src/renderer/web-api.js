@@ -103,6 +103,14 @@
   };
 
   const LS = 'stellma.connections';
+  // Windows: Conectar direto no mstsc depois da ativação única neste PC (ver windows-direct.js)
+  const WD = 'stellma.winDirect';
+  const winDirect = {
+    available: platform === 'win32' && !embedded,
+    enabled: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '1'; } catch { return false; } },
+    enable: () => { download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(), 'application/x-bat'); try { localStorage.setItem(WD, '1'); } catch {} },
+    disable: () => { download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); } catch {} },
+  };
   window.stellma = {
     mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
 
@@ -159,6 +167,12 @@
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
+      if (platform === 'win32' && winDirect.enabled()) {
+        // Ativado neste PC: abre o mstsc direto pelo link stellma: (o navegador só pergunta "Abrir?")
+        openUri(window.StellmaWinDirect.uri(fileText));
+        return ok({ direct: true, hint: `Abrindo a Área de Trabalho Remota → ${name || host}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
+          file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' } });
+      }
       download(file, fileText, 'application/x-rdp');
       if (platform === 'darwin') {
         // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
@@ -223,6 +237,7 @@
       return ok({ times });
     },
 
+    winDirect,
     listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
     saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
   };

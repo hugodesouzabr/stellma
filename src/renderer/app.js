@@ -305,4 +305,27 @@ if (!WEB) {
   $('#openClaude').addEventListener('click', () => call(() => api.openClaude({ cwd: $('#claudeDir').value.trim() || undefined }), 'Abrindo Claude Code…'));
 }
 
+// ---------- Windows: Conectar direto no mstsc (ativação única neste PC) ----------
+function renderWinDirect() {
+  const box = $('#winDirect'); const wd = api.winDirect;
+  if (!box || !WEB || !wd || !wd.available) return;
+  box.hidden = false;
+  const acts = $('#winDirectActions'); acts.innerHTML = '';
+  const add = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.onclick = fn; acts.appendChild(b); };
+  const help = $('#winDirectHelp');
+  if (wd.enabled()) {
+    $('#winDirectMsg').textContent = 'Conectar abre a Área de Trabalho Remota (mstsc) direto neste PC, sem baixar arquivo.';
+    add('Baixar a ativação de novo', () => { wd.enable(); showSetupHelp(); });
+    add('Desativar', () => { wd.disable(); renderWinDirect(); help.hidden = false; help.textContent = 'Abra o arquivo desativar-stellma.cmd que baixou (dois cliques). O Conectar volta a baixar o arquivo .rdp.'; }, 'ghost');
+  } else {
+    $('#winDirectMsg').textContent = 'Quer que o Conectar abra o mstsc direto, sem baixar arquivo? Ative uma vez neste PC (só para o seu usuário, sem instalar programa).';
+    add('Ativar neste PC', () => { wd.enable(); renderWinDirect(); showSetupHelp(); }, 'primary');
+  }
+  function showSetupHelp() {
+    help.hidden = false;
+    help.textContent = 'Abra o arquivo ativar-stellma.cmd que baixou (dois cliques). Se o Windows avisar, clique em "Mais informações" e "Executar assim mesmo". Quando aparecer "Pronto!", volte aqui e clique em Conectar.';
+  }
+}
+renderWinDirect();
+
 loadInfo();
