@@ -594,6 +594,12 @@ body.sheet-open { overflow: hidden; }
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
       download(file, fileText, 'application/x-rdp');
+      if (platform === 'darwin') {
+        // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
+        const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
+        return ok({ uri, uriLabel: 'Abrir pelo link no Windows App', copyHost: host + (port ? ':' + port : ''),
+          hint: `Baixado ${file}. Clique no arquivo baixado (Safari: ícone de downloads; Chrome: barra de downloads) e ele abre no Windows App. Não tem o app? Instale grátis pela App Store: "Windows App".` });
+      }
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
         : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });
@@ -608,9 +614,11 @@ body.sheet-open { overflow: hidden; }
       return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
     },
 
-    openVnc: async ({ host, port }) => {
+    openVnc: async ({ host, port, user }) => {
       if (!HOST_RE.test(host || '')) return fail('Host inválido');
-      const uri = `vnc://${host}${port ? ':' + port : ''}`; openUri(uri);
+      // Mac: o Compartilhamento de Tela já vem com o usuário preenchido (sem o domínio)
+      const vu = platform === 'darwin' && user && USER_RE.test(user) ? encodeURIComponent(user.replace(/^.*\\/, '')) + '@' : '';
+      const uri = `vnc://${vu}${host}${port ? ':' + port : ''}`; openUri(uri);
       return ok({ uri, uriLabel: 'Abrir no app de VNC', hint: platform === 'darwin' ? 'Abrindo Compartilhamento de Tela.' : 'Abrindo o app de VNC instalado (ex.: RealVNC Viewer).' });
     },
 
