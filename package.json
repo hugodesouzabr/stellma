@@ -1,0 +1,49 @@
+{
+  "name": "stellma-desktop",
+  "productName": "Stellma",
+  "version": "0.1.0",
+  "description": "Stellma Desktop: painel para Mac e Windows que chama serviços nativos do sistema (RDP, terminal, SSH, rede, ferramentas do SO).",
+  "main": "src/main.js",
+  "author": "Stellma",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win zip --x64",
+    "dist:mac": "electron-builder --mac zip --x64 --arm64",
+    "dist": "electron-builder",
+    "build:web": "node scripts/build-web.js",
+    "test": "node tests/run-tests.js"
+  },
+  "build": {
+    "appId": "com.stellma.desktop",
+    "productName": "Stellma",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "signAndEditExecutable": false
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.utilities",
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  }
+}

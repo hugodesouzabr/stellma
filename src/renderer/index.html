@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stellma">
+  <!--CSP-->
+  <title>Stellma</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">✦</span> Stellma</div>
+    <nav>
+      <button data-view="home" class="active">Início</button>
+      <button data-view="conn">Conexões remotas</button>
+      <button data-view="term">Comandos</button>
+      <button data-view="net">Rede</button>
+      <button data-view="tools">Configurações do sistema</button>
+      <button data-view="claude">Claude Code</button>
+    </nav>
+    <div class="os-badge" id="osBadge">…</div>
+  </aside>
+
+  <main>
+    <!-- INÍCIO -->
+    <section id="view-home" class="view active">
+      <h1>Visão geral</h1>
+      <p class="mode-note" data-only="web">Versão web: roda no navegador, sem instalar nada. Conexões RDP baixam um arquivo que abre no cliente do sistema, e os comandos são copiados para você colar no terminal.</p>
+      <div class="grid" id="sysGrid"></div>
+      <h2>Ações rápidas</h2>
+      <div class="quick">
+        <button class="tile" data-goto="conn">Nova conexão RDP / SSH / VNC</button>
+        <button class="tile" data-goto="term">Comandos prontos</button>
+        <button class="tile" data-quick="settings">Configurações do sistema</button>
+        <button class="tile" data-quick="network">Configurações de rede</button>
+        <button class="tile" data-only="desktop" data-quick="terminal">Abrir terminal</button>
+        <button class="tile" data-only="desktop" data-quick="taskmgr">Gerenciador de tarefas</button>
+      </div>
+    </section>
+
+    <!-- CONEXÕES -->
+    <section id="view-conn" class="view">
+      <h1>Conexões remotas</h1>
+      <form id="connForm" class="card form">
+        <div class="row">
+          <label>Nome<input name="name" placeholder="Servidor do escritório"></label>
+          <label>Tipo
+            <select name="type"><option value="rdp">RDP (Área de Trabalho Remota)</option><option value="ssh">SSH</option><option value="vnc">VNC / Compartilhamento de Tela</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Host / IP<input name="host" required placeholder="192.168.0.10"></label>
+          <label class="narrow">Porta<input name="port" placeholder="padrão" inputmode="numeric"></label>
+          <label>Usuário<input name="user" placeholder="DOMINIO\usuario"></label>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="fullscreen" checked> Tela cheia (RDP)</label>
+          <label class="check"><input type="checkbox" name="multimon"> Vários monitores (RDP)</label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Conectar</button>
+          <button type="button" id="saveConn">Salvar nos favoritos</button>
+        </div>
+        <p class="hint" id="connHint"></p>
+      </form>
+      <h2>Favoritos</h2>
+      <div id="connList" class="list"></div>
+      <div class="actions small">
+        <button type="button" id="exportConns">Exportar favoritos</button>
+        <label class="filebtn">Importar favoritos<input type="file" id="importConns" accept=".json" hidden></label>
+      </div>
+    </section>
+
+    <!-- COMANDOS -->
+    <section id="view-term" class="view">
+      <h1>Comandos</h1>
+      <div class="card" data-only="desktop">
+        <div class="actions" id="termButtons"></div>
+      </div>
+      <div data-only="desktop">
+        <h2>Executar comando aqui</h2>
+        <form id="runForm" class="runbar">
+          <input id="runInput" placeholder="ex.: whoami  |  Get-Service  |  ls -la" autocomplete="off">
+          <button type="submit" class="primary">Executar</button>
+          <button type="button" id="stopRun">Parar</button>
+        </form>
+        <pre id="output" class="output"></pre>
+      </div>
+      <h2>Biblioteca de comandos</h2>
+      <div class="row">
+        <label>Alvo (host ou IP)<input id="cmdHost" placeholder="192.168.0.10"></label>
+        <label class="narrow">Porta<input id="cmdPort" value="3389"></label>
+        <label>Sistema<select id="cmdOs"><option value="win32">Windows (cmd / PowerShell)</option><option value="darwin">macOS (Terminal)</option></select></label>
+      </div>
+      <p class="hint" data-only="web">Clique em <b>Copiar</b> e cole no Prompt de Comando, PowerShell ou Terminal. No Windows, <b>.bat</b> baixa um arquivo que roda o comando com dois cliques.</p>
+      <div id="cmdLib"></div>
+    </section>
+
+    <!-- REDE -->
+    <section id="view-net" class="view">
+      <h1>Rede</h1>
+      <form id="netForm" class="runbar">
+        <input id="netHost" placeholder="host ou IP (ex.: google.com)">
+        <select id="netTool"></select>
+        <button type="submit" class="primary">Rodar</button>
+      </form>
+      <pre id="netOutput" class="output"></pre>
+    </section>
+
+    <!-- FERRAMENTAS -->
+    <section id="view-tools" class="view">
+      <h1>Configurações do sistema</h1>
+      <p class="hint" data-only="web">Cada botão abre a tela correspondente do sistema. O navegador pode pedir confirmação na primeira vez.</p>
+      <div class="quick" id="toolGrid"></div>
+    </section>
+
+    <!-- CLAUDE -->
+    <section id="view-claude" class="view">
+      <h1>Claude Code</h1>
+      <div class="card" data-only="desktop">
+        <p>Abre um terminal na pasta escolhida e inicia o <code>claude</code>.</p>
+        <div class="row">
+          <label>Pasta do projeto<input id="claudeDir" placeholder="(pasta pessoal)"></label>
+          <button type="button" id="pickDir">Escolher…</button>
+        </div>
+        <div class="actions"><button class="primary" id="openClaude">Abrir Claude Code</button></div>
+      </div>
+      <div class="card">
+        <p>Instalar o Claude Code nesta máquina (cole no terminal):</p>
+        <pre class="snippet" id="claudeInstall"></pre>
+        <div class="actions">
+          <button class="primary" id="copyInstall">Copiar comando</button>
+          <a class="button" href="https://claude.ai/code" target="_blank" rel="noopener">Abrir Claude Code na web</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="web-api.js"></script>
+  <script src="commands.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

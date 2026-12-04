@@ -1,0 +1,172 @@
+// Camada "web": implementa a mesma API do app desktop usando só o que o navegador permite.
+// Se o app desktop (Electron) estiver presente, window.stellma já existe e esta camada não faz nada.
+(function () {
+  if (window.stellma) return; // app desktop: a API nativa já foi exposta pelo preload
+
+  const ua = navigator.userAgent;
+  const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  // iPadOS se apresenta como Mac, então conta toque para distinguir
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(plat) && navigator.maxTouchPoints > 1);
+  const platform = isIOS ? 'ios' : /Android/.test(ua) ? 'android'
+    : /win/i.test(plat) || /Windows/.test(ua) ? 'win32' : /mac/i.test(plat) || /Mac OS X/.test(ua) ? 'darwin' : /linux/i.test(plat) ? 'linux' : 'other';
+  const platformName = { ios: /iPad/.test(ua) || navigator.maxTouchPoints > 1 && !/iPhone/.test(ua) ? 'iPad' : 'iPhone', android: 'Android', win32: 'Windows', darwin: 'macOS', linux: 'Linux', other: 'Outro' }[platform];
+  // Dentro de um link publicado (página em moldura) o navegador bloqueia downloads e acesso a outros sites
+  let embedded = false; try { embedded = window.self !== window.top; } catch { embedded = true; }
+  const mobile = platform === 'ios' || platform === 'android';
+
+  // Esquema rdp:// do "Windows App" (iPhone, iPad, Mac, Android)
+  // Esquema rdp:// "legacy" da Microsoft (Mac/iOS/Android).
+  // style 'A': dois-pontos codificados (%3A) -> URL válida para o Safari, o app decodifica.
+  // style 'B': sem barras (rdp:full%20address=...) -> também válida.
+  // style 'C': exatamente como no exemplo da Microsoft (o Safari pode recusar).
+  function rdpUri({ host, port, user }, style = 'A', userMode = 'split') {
+    const enc = (v) => String(v).replace(/%/g, '%25').replace(/ /g, '%20').replace(/&/g, '%26').replace(/#/g, '%23').replace(/\\/g, '%5C').replace(/@/g, '%40');
+    const kv = [['full address', 's', host + ':' + (port || 3389)]];
+    let u = user || '', dom = '';
+    if (u.includes('\\')) [dom, u] = u.split('\\');
+    if (userMode !== 'none' && u) {
+      if (userMode === 'raw') kv.push(['username', 's', user]);
+      else { kv.push(['username', 's', u]); if (dom) kv.push(['domain', 's', dom]); }
+    }
+    const sep = style === 'A' ? '%3A' : ':';
+    const body = kv.map(([k, t, v]) => `${k.replace(/ /g, '%20')}=${t}${sep}${style === 'A' ? enc(v).replace(/:/g, '%3A') : enc(v)}`).join('&');
+    return (style === 'B' ? 'rdp:' : 'rdp://') + body;
+  }
+  const HOST_RE = /^[A-Za-z0-9._:\-\[\]]{1,253}$/;
+  const USER_RE = /^[A-Za-z0-9._\-\\@]{0,128}$/;
+  const ok = (x = {}) => ({ ok: true, ...x });
+  const fail = (error) => ({ ok: false, error });
+
+  function download(name, text, type = 'application/octet-stream') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function openUri(uri) {
+    // Um link com esquema do sistema (ms-settings:, vnc:, ssh:, x-apple...) pede ao SO para abrir o app nativo
+    // Dentro de uma moldura (link publicado), abre fora dela: o iPhone bloqueia apps abertos de dentro da moldura.
+    const a = document.createElement('a'); a.href = uri; a.rel = 'noopener';
+    if (embedded) a.target = '_blank';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      const r = document.execCommand('copy'); t.remove(); return r; }
+  }
+
+  // Ferramentas do sistema que um navegador consegue abrir por link (o SO pergunta antes de abrir)
+  const TOOLS = {
+    win32: {
+      settings: 'ms-settings:', network: 'ms-settings:network', remotedesktop: 'ms-settings:remotedesktop',
+      windowsupdate: 'ms-settings:windowsupdate', display: 'ms-settings:display', printers: 'ms-settings:printers',
+      apps: 'ms-settings:appsfeatures', about: 'ms-settings:about', bluetooth: 'ms-settings:bluetooth',
+      sound: 'ms-settings:sound', storage: 'ms-settings:storagesense', defender: 'windowsdefender:',
+      wifi: 'ms-availablenetworks:', snip: 'ms-screenclip:',
+    },
+    darwin: {
+      settings: 'x-apple.systempreferences:', network: 'x-apple.systempreferences:com.apple.Network-Settings.extension',
+      sharing: 'x-apple.systempreferences:com.apple.Sharing-Settings.extension',
+      security: 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension',
+      softwareupdate: 'x-apple.systempreferences:com.apple.Software-Update-Settings.extension',
+      display: 'x-apple.systempreferences:com.apple.Displays-Settings.extension',
+      printers: 'x-apple.systempreferences:com.apple.Print-Scanner-Settings.extension',
+      bluetooth: 'x-apple.systempreferences:com.apple.BluetoothSettings',
+      screensharing: 'vnc://localhost',
+    },
+  };
+
+  const LS = 'stellma.connections';
+  window.stellma = {
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri,
+
+    info: async () => ok({
+      platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
+      hostname: location.hostname || 'arquivo local',
+      cpus: navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} núcleos` : '',
+      memory: navigator.deviceMemory ? `~${navigator.deviceMemory} GB (estimado pelo navegador)` : '',
+      screen: `${screen.width}×${screen.height} @${devicePixelRatio}x`,
+      language: navigator.language, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      online: navigator.onLine ? 'Online' : 'Offline',
+      connection: navigator.connection ? `${navigator.connection.effectiveType || ''} ${navigator.connection.downlink ? '· ' + navigator.connection.downlink + ' Mbps' : ''}` : '',
+      browser: (navigator.userAgentData?.brands || []).filter((b) => !/Not/.test(b.brand)).map((b) => `${b.brand} ${b.version}`).join(', ') || ua.split(' ').slice(-1)[0],
+      tools: Object.keys(TOOLS[platform] || {}),
+    }),
+
+    // RDP: gera um arquivo .rdp. Windows abre no mstsc; Mac abre no "Windows App".
+    openRdp: async ({ host, port, user, fullscreen = true, multimon = false, name }) => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      if (!USER_RE.test(user || '')) return fail('Usuário inválido');
+      const lines = [
+        `full address:s:${host}${port ? ':' + port : ''}`, `screen mode id:i:${fullscreen ? 2 : 1}`, `use multimon:i:${multimon ? 1 : 0}`,
+        'prompt for credentials:i:1', 'redirectclipboard:i:1', 'audiomode:i:0', 'authentication level:i:2',
+      ];
+      if (user) lines.push(`username:s:${user}`);
+      const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
+      if (mobile || (embedded && platform !== 'win32')) {
+        const uri = rdpUri({ host, port, user }, 'A');
+        openUri(uri);
+        const variants = [
+          ['Opção A', rdpUri({ host, port, user }, 'A')],
+          ['Opção B', rdpUri({ host, port, user }, 'B')],
+          ['Opção C', rdpUri({ host, port, user }, 'C')],
+          ...(user ? [['Opção D (sem usuário)', rdpUri({ host, port }, 'A', 'none')]] : []),
+        ];
+        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: 'Se não abrir ou não conectar, toque nas opções A, B, C e D abaixo e me diga qual funcionou. Ou copie o endereço e adicione no Windows App em + > Adicionar PC.' });
+      }
+      if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
+      download(file, lines.join('\r\n') + '\r\n', 'application/x-rdp');
+      return ok({ hint: platform === 'darwin'
+        ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
+        : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });
+    },
+
+    openSsh: async ({ host, port, user }) => {
+      if (!HOST_RE.test(host || '') || !USER_RE.test(user || '')) return fail('Host ou usuário inválido');
+      const target = user ? `${user}@${host}` : host;
+      const cmd = `ssh ${port ? '-p ' + port + ' ' : ''}${target}`;
+      await copy(cmd);
+      if (platform === 'darwin' || mobile) { const uri = `ssh://${target}${port ? ':' + port : ''}`; openUri(uri); return ok({ uri, uriLabel: 'Abrir no app de SSH', hint: mobile ? 'Abrindo no app de SSH (ex.: Termius). Comando também copiado.' : 'Abrindo no Terminal (comando também copiado).' }); }
+      return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
+    },
+
+    openVnc: async ({ host, port }) => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      const uri = `vnc://${host}${port ? ':' + port : ''}`; openUri(uri);
+      return ok({ uri, uriLabel: 'Abrir no app de VNC', hint: platform === 'darwin' ? 'Abrindo Compartilhamento de Tela.' : 'Abrindo o app de VNC instalado (ex.: RealVNC Viewer).' });
+    },
+
+    openTool: async (id) => {
+      const uri = (TOOLS[platform] || {})[id];
+      if (!uri) return fail('Não disponível neste sistema');
+      openUri(uri); return ok();
+    },
+
+    // Rede pelo navegador
+    publicIp: async () => {
+      const r = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+      return ok({ ip: (await r.json()).ip });
+    },
+    dns: async (host, type = 'A') => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`, { headers: { accept: 'application/dns-json' } });
+      const j = await r.json();
+      return ok({ answers: (j.Answer || []).map((a) => `${a.name}  ${a.TTL}s  ${a.data}`) });
+    },
+    httpPing: async (host, n = 4) => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      const url = /^https?:/.test(host) ? host : `https://${host}`;
+      const times = [];
+      for (let i = 0; i < n; i++) {
+        const t0 = performance.now();
+        try { await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), { mode: 'no-cors', cache: 'no-store' }); times.push(Math.round(performance.now() - t0)); }
+        catch { times.push(null); }
+      }
+      return ok({ times });
+    },
+
+    listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
+    saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
+  };
+})();

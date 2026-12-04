@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stellma">
+  
+  <title>Stellma</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+:root {
+  --bg: #0f1117; --panel: #171a23; --card: #1e2230; --line: #2a2f40; --text: #e7e9ef; --muted: #8b91a5;
+  --accent: #7c6cff; --accent2: #a497ff; --bad: #ff6b6b; --ok: #4ade80;
+  font-family: -apple-system, "Segoe UI", system-ui, sans-serif; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; display: flex; height: 100vh; background: var(--bg); color: var(--text); font-size: 14px; }
+.sidebar { width: 230px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 38px 12px 12px; -webkit-app-region: drag; }
+.sidebar button, .sidebar nav { -webkit-app-region: no-drag; }
+.brand { font-size: 20px; font-weight: 700; padding: 0 10px 18px; }
+.logo { color: var(--accent2); }
+nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+nav button { text-align: left; background: none; border: 0; color: var(--muted); padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+nav button:hover { background: var(--card); color: var(--text); }
+nav button.active { background: var(--accent); color: #fff; }
+.os-badge { font-size: 12px; color: var(--muted); padding: 10px; border-top: 1px solid var(--line); }
+main { flex: 1; overflow: auto; padding: 28px 36px; }
+.view { display: none; max-width: 980px; }
+.view.active { display: block; }
+h1 { margin: 0 0 18px; font-size: 24px; }
+h2 { margin: 28px 0 12px; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.stat span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.stat strong { white-space: pre-line; font-weight: 600; word-break: break-word; }
+.quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; cursor: pointer; font-size: 14px; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: var(--accent2); }
+button.ghost { background: none; color: var(--muted); }
+.tile { padding: 18px; text-align: left; border-radius: 12px; font-weight: 500; }
+.form .row, .row { display: flex; gap: 12px; margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 6px; flex: 1; color: var(--muted); font-size: 12px; min-width: 160px; }
+label.narrow { flex: 0 0 110px; min-width: 110px; }
+label.check { flex-direction: row; align-items: center; flex: 0 0 auto; font-size: 13px; color: var(--text); }
+input, select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 14px; }
+input:focus, select:focus { outline: 2px solid var(--accent); border-color: transparent; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.conn { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
+.conn .meta { flex: 1; display: flex; flex-direction: column; }
+.conn small { color: var(--muted); }
+.pill { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 11px; font-weight: 700; color: var(--accent2); }
+.runbar { display: flex; gap: 10px; margin-bottom: 12px; }
+.runbar input { flex: 1; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.output { background: #07080c; border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-height: 320px; max-height: 55vh; overflow: auto; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; margin: 0; }
+.muted { color: var(--muted); }
+.web-warning { margin-top: 20px; color: #fbbf24; }
+code { background: var(--bg); padding: 2px 6px; border-radius: 4px; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--card); border: 1px solid var(--ok); padding: 12px 18px; border-radius: 10px; box-shadow: 0 8px 30px #0008; }
+.toast.bad { border-color: var(--bad); }
+h3 { margin: 22px 0 8px; font-size: 14px; color: var(--accent2); }
+.mode-note { background: #7c6cff1a; border: 1px solid #7c6cff55; border-radius: 10px; padding: 12px 14px; color: var(--text); margin: 0 0 18px; }
+.hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+.cmd { display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin-bottom: 6px; }
+.cmd .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cmd code { font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); background: none; padding: 0; word-break: break-all; }
+.cmd button { padding: 6px 12px; font-size: 13px; }
+.snippet { background: #07080c; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 13px ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+a.button, .filebtn { display: inline-flex; align-items: center; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; font-size: 14px; text-decoration: none; cursor: pointer; flex: 0 0 auto; min-width: 0; flex-direction: row; }
+.actions.small { margin-top: 12px; }
+@media (max-width: 720px) {
+  body { flex-direction: column; height: auto; min-height: 100vh; }
+  .sidebar { width: auto; padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px)); border-right: 0; border-bottom: 1px solid var(--line); }
+  .brand { padding: 0 0 10px; }
+  nav { flex-direction: row; overflow-x: auto; }
+  nav button { white-space: nowrap; }
+  .os-badge { display: none; }
+  main { padding: 20px max(16px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .sidebar { position: sticky; top: 0; z-index: 5; }
+  .toast { left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+  input, select { font-size: 16px; }
+  .tile { padding: 14px; }
+  .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cmd, .conn { flex-wrap: wrap; }
+  .runbar { flex-wrap: wrap; }
+  label { min-width: 100%; }
+  label.narrow { flex: 1; }
+}
+a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">✦</span> Stellma</div>
+    <nav>
+      <button data-view="home" class="active">Início</button>
+      <button data-view="conn">Conexões remotas</button>
+      <button data-view="term">Comandos</button>
+      <button data-view="net">Rede</button>
+      <button data-view="tools">Configurações do sistema</button>
+      <button data-view="claude">Claude Code</button>
+    </nav>
+    <div class="os-badge" id="osBadge">…</div>
+  </aside>
+
+  <main>
+    <!-- INÍCIO -->
+    <section id="view-home" class="view active">
+      <h1>Visão geral</h1>
+      <p class="mode-note" data-only="web">Versão web: roda no navegador, sem instalar nada. Conexões RDP baixam um arquivo que abre no cliente do sistema, e os comandos são copiados para você colar no terminal.</p>
+      <div class="grid" id="sysGrid"></div>
+      <h2>Ações rápidas</h2>
+      <div class="quick">
+        <button class="tile" data-goto="conn">Nova conexão RDP / SSH / VNC</button>
+        <button class="tile" data-goto="term">Comandos prontos</button>
+        <button class="tile" data-quick="settings">Configurações do sistema</button>
+        <button class="tile" data-quick="network">Configurações de rede</button>
+        <button class="tile" data-only="desktop" data-quick="terminal">Abrir terminal</button>
+        <button class="tile" data-only="desktop" data-quick="taskmgr">Gerenciador de tarefas</button>
+      </div>
+    </section>
+
+    <!-- CONEXÕES -->
+    <section id="view-conn" class="view">
+      <h1>Conexões remotas</h1>
+      <form id="connForm" class="card form">
+        <div class="row">
+          <label>Nome<input name="name" placeholder="Servidor do escritório"></label>
+          <label>Tipo
+            <select name="type"><option value="rdp">RDP (Área de Trabalho Remota)</option><option value="ssh">SSH</option><option value="vnc">VNC / Compartilhamento de Tela</option></select>
+          </label>
+        </div>
+        <div class="row">
+          <label>Host / IP<input name="host" required placeholder="192.168.0.10"></label>
+          <label class="narrow">Porta<input name="port" placeholder="padrão" inputmode="numeric"></label>
+          <label>Usuário<input name="user" placeholder="DOMINIO\usuario"></label>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="fullscreen" checked> Tela cheia (RDP)</label>
+          <label class="check"><input type="checkbox" name="multimon"> Vários monitores (RDP)</label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Conectar</button>
+          <button type="button" id="saveConn">Salvar nos favoritos</button>
+        </div>
+        <p class="hint" id="connHint"></p>
+      </form>
+      <h2>Favoritos</h2>
+      <div id="connList" class="list"></div>
+      <div class="actions small">
+        <button type="button" id="exportConns">Exportar favoritos</button>
+        <label class="filebtn">Importar favoritos<input type="file" id="importConns" accept=".json" hidden></label>
+      </div>
+    </section>
+
+    <!-- COMANDOS -->
+    <section id="view-term" class="view">
+      <h1>Comandos</h1>
+      <div class="card" data-only="desktop">
+        <div class="actions" id="termButtons"></div>
+      </div>
+      <div data-only="desktop">
+        <h2>Executar comando aqui</h2>
+        <form id="runForm" class="runbar">
+          <input id="runInput" placeholder="ex.: whoami  |  Get-Service  |  ls -la" autocomplete="off">
+          <button type="submit" class="primary">Executar</button>
+          <button type="button" id="stopRun">Parar</button>
+        </form>
+        <pre id="output" class="output"></pre>
+      </div>
+      <h2>Biblioteca de comandos</h2>
+      <div class="row">
+        <label>Alvo (host ou IP)<input id="cmdHost" placeholder="192.168.0.10"></label>
+        <label class="narrow">Porta<input id="cmdPort" value="3389"></label>
+        <label>Sistema<select id="cmdOs"><option value="win32">Windows (cmd / PowerShell)</option><option value="darwin">macOS (Terminal)</option></select></label>
+      </div>
+      <p class="hint" data-only="web">Clique em <b>Copiar</b> e cole no Prompt de Comando, PowerShell ou Terminal. No Windows, <b>.bat</b> baixa um arquivo que roda o comando com dois cliques.</p>
+      <div id="cmdLib"></div>
+    </section>
+
+    <!-- REDE -->
+    <section id="view-net" class="view">
+      <h1>Rede</h1>
+      <form id="netForm" class="runbar">
+        <input id="netHost" placeholder="host ou IP (ex.: google.com)">
+        <select id="netTool"></select>
+        <button type="submit" class="primary">Rodar</button>
+      </form>
+      <pre id="netOutput" class="output"></pre>
+    </section>
+
+    <!-- FERRAMENTAS -->
+    <section id="view-tools" class="view">
+      <h1>Configurações do sistema</h1>
+      <p class="hint" data-only="web">Cada botão abre a tela correspondente do sistema. O navegador pode pedir confirmação na primeira vez.</p>
+      <div class="quick" id="toolGrid"></div>
+    </section>
+
+    <!-- CLAUDE -->
+    <section id="view-claude" class="view">
+      <h1>Claude Code</h1>
+      <div class="card" data-only="desktop">
+        <p>Abre um terminal na pasta escolhida e inicia o <code>claude</code>.</p>
+        <div class="row">
+          <label>Pasta do projeto<input id="claudeDir" placeholder="(pasta pessoal)"></label>
+          <button type="button" id="pickDir">Escolher…</button>
+        </div>
+        <div class="actions"><button class="primary" id="openClaude">Abrir Claude Code</button></div>
+      </div>
+      <div class="card">
+        <p>Instalar o Claude Code nesta máquina (cole no terminal):</p>
+        <pre class="snippet" id="claudeInstall"></pre>
+        <div class="actions">
+          <button class="primary" id="copyInstall">Copiar comando</button>
+          <a class="button" href="https://claude.ai/code" target="_blank" rel="noopener">Abrir Claude Code na web</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script>
+// Camada "web": implementa a mesma API do app desktop usando só o que o navegador permite.
+// Se o app desktop (Electron) estiver presente, window.stellma já existe e esta camada não faz nada.
+(function () {
+  if (window.stellma) return; // app desktop: a API nativa já foi exposta pelo preload
+
+  const ua = navigator.userAgent;
+  const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  // iPadOS se apresenta como Mac, então conta toque para distinguir
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(plat) && navigator.maxTouchPoints > 1);
+  const platform = isIOS ? 'ios' : /Android/.test(ua) ? 'android'
+    : /win/i.test(plat) || /Windows/.test(ua) ? 'win32' : /mac/i.test(plat) || /Mac OS X/.test(ua) ? 'darwin' : /linux/i.test(plat) ? 'linux' : 'other';
+  const platformName = { ios: /iPad/.test(ua) || navigator.maxTouchPoints > 1 && !/iPhone/.test(ua) ? 'iPad' : 'iPhone', android: 'Android', win32: 'Windows', darwin: 'macOS', linux: 'Linux', other: 'Outro' }[platform];
+  // Dentro de um link publicado (página em moldura) o navegador bloqueia downloads e acesso a outros sites
+  let embedded = false; try { embedded = window.self !== window.top; } catch { embedded = true; }
+  const mobile = platform === 'ios' || platform === 'android';
+
+  // Esquema rdp:// do "Windows App" (iPhone, iPad, Mac, Android)
+  // Esquema rdp:// "legacy" da Microsoft (Mac/iOS/Android).
+  // style 'A': dois-pontos codificados (%3A) -> URL válida para o Safari, o app decodifica.
+  // style 'B': sem barras (rdp:full%20address=...) -> também válida.
+  // style 'C': exatamente como no exemplo da Microsoft (o Safari pode recusar).
+  function rdpUri({ host, port, user }, style = 'A', userMode = 'split') {
+    const enc = (v) => String(v).replace(/%/g, '%25').replace(/ /g, '%20').replace(/&/g, '%26').replace(/#/g, '%23').replace(/\\/g, '%5C').replace(/@/g, '%40');
+    const kv = [['full address', 's', host + ':' + (port || 3389)]];
+    let u = user || '', dom = '';
+    if (u.includes('\\')) [dom, u] = u.split('\\');
+    if (userMode !== 'none' && u) {
+      if (userMode === 'raw') kv.push(['username', 's', user]);
+      else { kv.push(['username', 's', u]); if (dom) kv.push(['domain', 's', dom]); }
+    }
+    const sep = style === 'A' ? '%3A' : ':';
+    const body = kv.map(([k, t, v]) => `${k.replace(/ /g, '%20')}=${t}${sep}${style === 'A' ? enc(v).replace(/:/g, '%3A') : enc(v)}`).join('&');
+    return (style === 'B' ? 'rdp:' : 'rdp://') + body;
+  }
+  const HOST_RE = /^[A-Za-z0-9._:\-\[\]]{1,253}$/;
+  const USER_RE = /^[A-Za-z0-9._\-\\@]{0,128}$/;
+  const ok = (x = {}) => ({ ok: true, ...x });
+  const fail = (error) => ({ ok: false, error });
+
+  function download(name, text, type = 'application/octet-stream') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function openUri(uri) {
+    // Um link com esquema do sistema (ms-settings:, vnc:, ssh:, x-apple...) pede ao SO para abrir o app nativo
+    // Dentro de uma moldura (link publicado), abre fora dela: o iPhone bloqueia apps abertos de dentro da moldura.
+    const a = document.createElement('a'); a.href = uri; a.rel = 'noopener';
+    if (embedded) a.target = '_blank';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      const r = document.execCommand('copy'); t.remove(); return r; }
+  }
+
+  // Ferramentas do sistema que um navegador consegue abrir por link (o SO pergunta antes de abrir)
+  const TOOLS = {
+    win32: {
+      settings: 'ms-settings:', network: 'ms-settings:network', remotedesktop: 'ms-settings:remotedesktop',
+      windowsupdate: 'ms-settings:windowsupdate', display: 'ms-settings:display', printers: 'ms-settings:printers',
+      apps: 'ms-settings:appsfeatures', about: 'ms-settings:about', bluetooth: 'ms-settings:bluetooth',
+      sound: 'ms-settings:sound', storage: 'ms-settings:storagesense', defender: 'windowsdefender:',
+      wifi: 'ms-availablenetworks:', snip: 'ms-screenclip:',
+    },
+    darwin: {
+      settings: 'x-apple.systempreferences:', network: 'x-apple.systempreferences:com.apple.Network-Settings.extension',
+      sharing: 'x-apple.systempreferences:com.apple.Sharing-Settings.extension',
+      security: 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension',
+      softwareupdate: 'x-apple.systempreferences:com.apple.Software-Update-Settings.extension',
+      display: 'x-apple.systempreferences:com.apple.Displays-Settings.extension',
+      printers: 'x-apple.systempreferences:com.apple.Print-Scanner-Settings.extension',
+      bluetooth: 'x-apple.systempreferences:com.apple.BluetoothSettings',
+      screensharing: 'vnc://localhost',
+    },
+  };
+
+  const LS = 'stellma.connections';
+  window.stellma = {
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri,
+
+    info: async () => ok({
+      platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
+      hostname: location.hostname || 'arquivo local',
+      cpus: navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} núcleos` : '',
+      memory: navigator.deviceMemory ? `~${navigator.deviceMemory} GB (estimado pelo navegador)` : '',
+      screen: `${screen.width}×${screen.height} @${devicePixelRatio}x`,
+      language: navigator.language, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      online: navigator.onLine ? 'Online' : 'Offline',
+      connection: navigator.connection ? `${navigator.connection.effectiveType || ''} ${navigator.connection.downlink ? '· ' + navigator.connection.downlink + ' Mbps' : ''}` : '',
+      browser: (navigator.userAgentData?.brands || []).filter((b) => !/Not/.test(b.brand)).map((b) => `${b.brand} ${b.version}`).join(', ') || ua.split(' ').slice(-1)[0],
+      tools: Object.keys(TOOLS[platform] || {}),
+    }),
+
+    // RDP: gera um arquivo .rdp. Windows abre no mstsc; Mac abre no "Windows App".
+    openRdp: async ({ host, port, user, fullscreen = true, multimon = false, name }) => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      if (!USER_RE.test(user || '')) return fail('Usuário inválido');
+      const lines = [
+        `full address:s:${host}${port ? ':' + port : ''}`, `screen mode id:i:${fullscreen ? 2 : 1}`, `use multimon:i:${multimon ? 1 : 0}`,
+        'prompt for credentials:i:1', 'redirectclipboard:i:1', 'audiomode:i:0', 'authentication level:i:2',
+      ];
+      if (user) lines.push(`username:s:${user}`);
+      const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
+      if (mobile || (embedded && platform !== 'win32')) {
+        const uri = rdpUri({ host, port, user }, 'A');
+        openUri(uri);
+        const variants = [
+          ['Opção A', rdpUri({ host, port, user }, 'A')],
+          ['Opção B', rdpUri({ host, port, user }, 'B')],
+          ['Opção C', rdpUri({ host, port, user }, 'C')],
+          ...(user ? [['Opção D (sem usuário)', rdpUri({ host, port }, 'A', 'none')]] : []),
+        ];
+        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: 'Se não abrir ou não conectar, toque nas opções A, B, C e D abaixo e me diga qual funcionou. Ou copie o endereço e adicione no Windows App em + > Adicionar PC.' });
+      }
+      if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
+      download(file, lines.join('\r\n') + '\r\n', 'application/x-rdp');
+      return ok({ hint: platform === 'darwin'
+        ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
+        : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });
+    },
+
+    openSsh: async ({ host, port, user }) => {
+      if (!HOST_RE.test(host || '') || !USER_RE.test(user || '')) return fail('Host ou usuário inválido');
+      const target = user ? `${user}@${host}` : host;
+      const cmd = `ssh ${port ? '-p ' + port + ' ' : ''}${target}`;
+      await copy(cmd);
+      if (platform === 'darwin' || mobile) { const uri = `ssh://${target}${port ? ':' + port : ''}`; openUri(uri); return ok({ uri, uriLabel: 'Abrir no app de SSH', hint: mobile ? 'Abrindo no app de SSH (ex.: Termius). Comando também copiado.' : 'Abrindo no Terminal (comando também copiado).' }); }
+      return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
+    },
+
+    openVnc: async ({ host, port }) => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      const uri = `vnc://${host}${port ? ':' + port : ''}`; openUri(uri);
+      return ok({ uri, uriLabel: 'Abrir no app de VNC', hint: platform === 'darwin' ? 'Abrindo Compartilhamento de Tela.' : 'Abrindo o app de VNC instalado (ex.: RealVNC Viewer).' });
+    },
+
+    openTool: async (id) => {
+      const uri = (TOOLS[platform] || {})[id];
+      if (!uri) return fail('Não disponível neste sistema');
+      openUri(uri); return ok();
+    },
+
+    // Rede pelo navegador
+    publicIp: async () => {
+      const r = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+      return ok({ ip: (await r.json()).ip });
+    },
+    dns: async (host, type = 'A') => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`, { headers: { accept: 'application/dns-json' } });
+      const j = await r.json();
+      return ok({ answers: (j.Answer || []).map((a) => `${a.name}  ${a.TTL}s  ${a.data}`) });
+    },
+    httpPing: async (host, n = 4) => {
+      if (!HOST_RE.test(host || '')) return fail('Host inválido');
+      const url = /^https?:/.test(host) ? host : `https://${host}`;
+      const times = [];
+      for (let i = 0; i < n; i++) {
+        const t0 = performance.now();
+        try { await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), { mode: 'no-cors', cache: 'no-store' }); times.push(Math.round(performance.now() - t0)); }
+        catch { times.push(null); }
+      }
+      return ok({ times });
+    },
+
+    listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
+    saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
+  };
+})();
+
+</script>
+  <script>
+// Biblioteca de comandos prontos por sistema. {host} e {port} são preenchidos pelo campo "Alvo".
+window.STELLMA_COMMANDS = {
+  win32: [
+    { group: 'Rede', items: [
+      ['Meus IPs e adaptadores', 'ipconfig /all'],
+      ['Ping', 'ping -n 4 {host}'],
+      ['Rota até o host', 'tracert -d {host}'],
+      ['Testar porta (RDP 3389)', 'Test-NetConnection {host} -Port {port}', 'ps'],
+      ['Consulta DNS', 'nslookup {host}'],
+      ['Limpar cache DNS', 'ipconfig /flushdns'],
+      ['Portas em uso', 'netstat -ano | findstr LISTENING'],
+    ] },
+    { group: 'Área de Trabalho Remota', items: [
+      ['Conectar via RDP', 'mstsc /v:{host}'],
+      ['Sessões ativas no servidor', 'qwinsta /server:{host}'],
+      ['Ativar RDP nesta máquina (admin)', 'Set-ItemProperty "HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server" -Name fDenyTSConnections -Value 0; Enable-NetFirewallRule -DisplayGroup "Remote Desktop"', 'ps'],
+      ['Salvar credencial do servidor', 'cmdkey /generic:TERMSRV/{host} /user:USUARIO /pass'],
+    ] },
+    { group: 'Sistema', items: [
+      ['Informações do sistema', 'systeminfo'],
+      ['Quem sou eu', 'whoami /all'],
+      ['Processos', 'tasklist'],
+      ['Serviços em execução', 'Get-Service | Where-Object Status -eq Running', 'ps'],
+      ['Atualizar políticas (GPO)', 'gpupdate /force'],
+      ['Verificar arquivos do sistema (admin)', 'sfc /scannow'],
+      ['Atualizar todos os apps', 'winget upgrade --all'],
+      ['Reiniciar agora', 'shutdown /r /t 0'],
+    ] },
+  ],
+  darwin: [
+    { group: 'Rede', items: [
+      ['Meus IPs', 'ifconfig | grep "inet "'],
+      ['Ping', 'ping -c 4 {host}'],
+      ['Rota até o host', 'traceroute {host}'],
+      ['Testar porta', 'nc -vz -G 3 {host} {port}'],
+      ['Consulta DNS', 'dig +short {host}'],
+      ['Limpar cache DNS', 'sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'],
+      ['Portas em uso', 'lsof -nP -iTCP -sTCP:LISTEN'],
+      ['Placas de rede', 'networksetup -listallhardwareports'],
+    ] },
+    { group: 'Acesso remoto', items: [
+      ['SSH', 'ssh {host}'],
+      ['Compartilhamento de Tela (VNC)', 'open vnc://{host}'],
+      ['Ativar Login Remoto (SSH) neste Mac', 'sudo systemsetup -setremotelogin on'],
+    ] },
+    { group: 'Sistema', items: [
+      ['Versão do macOS', 'sw_vers'],
+      ['Hardware', 'system_profiler SPHardwareDataType'],
+      ['Uso de CPU/memória', 'top -l 1 | head -n 12'],
+      ['Espaço em disco', 'df -h /'],
+      ['Atualizações disponíveis', 'softwareupdate -l'],
+      ['Não deixar dormir (1h)', 'caffeinate -t 3600'],
+    ] },
+  ],
+};
+window.STELLMA_COMMANDS.linux = window.STELLMA_COMMANDS.darwin;
+window.STELLMA_COMMANDS.other = window.STELLMA_COMMANDS.win32;
+
+</script>
+  <script>
+// Interface do Stellma. Mesma UI para a versão web (navegador) e para o app desktop opcional.
+const api = window.stellma;
+const WEB = api.mode === 'web';
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+let info = { platform: api.platform || 'other', platformName: '', tools: [] };
+
+document.body.dataset.mode = api.mode;
+$$('[data-only]').forEach((el) => { if (el.dataset.only !== api.mode) el.remove(); });
+
+function toast(msg, bad = false) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 5000);
+}
+async function call(fn, okMsg) {
+  let r;
+  try { r = await fn(); } catch (e) { r = { ok: false, error: e.message }; }
+  if (!r || !r.ok) toast(r?.error || 'Falhou', true); else if (r.hint || okMsg) toast(r.hint || okMsg);
+  return r;
+}
+async function copyText(text) {
+  const done = api.copy ? await api.copy(text) : (await navigator.clipboard.writeText(text), true);
+  toast(done ? 'Copiado. Cole no terminal.' : 'Não consegui copiar', !done);
+}
+
+// ---------- navegação ----------
+function show(view) {
+  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+}
+$$('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto)));
+
+// ---------- início ----------
+async function loadInfo() {
+  const r = await api.info(); if (r.ok) info = r;
+  $('#osBadge').textContent = `${info.platformName} · ${WEB ? 'versão web' : 'app desktop'}`;
+  const rows = [
+    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', info.hostname],
+    ['Usuário', info.user], ['Navegador', info.browser], ['Processador', info.cpus], ['Memória', info.memory], ['Tela', info.screen],
+    ['Conexão', [info.online, info.connection].filter(Boolean).join(' · ')], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
+    ['Ligado há', info.uptime], ['IPs', (info.ips || []).join('\n')],
+  ];
+  $('#sysGrid').innerHTML = '';
+  for (const [k, v] of rows) {
+    if (!v || !String(v).trim()) continue;
+    const d = document.createElement('div'); d.className = 'card stat';
+    d.innerHTML = '<span></span><strong></strong>';
+    d.children[0].textContent = k; d.children[1].textContent = v; $('#sysGrid').appendChild(d);
+  }
+  if (WEB && api.canFetch) addPublicIp();
+  if (WEB && !api.canDownload) $('#exportConns')?.remove();
+  if (['win32', 'darwin'].includes(info.platform)) $('#cmdOs').value = info.platform;
+  buildTermButtons(); buildTools(); buildNetTools(); renderCmdLib(); renderInstall();
+}
+async function addPublicIp() {
+  try {
+    const r = await api.publicIp(); if (!r.ok) return;
+    const d = document.createElement('div'); d.className = 'card stat';
+    d.innerHTML = '<span>IP público</span><strong></strong>'; d.children[1].textContent = r.ip; $('#sysGrid').appendChild(d);
+  } catch {}
+}
+
+$$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
+  const q = b.dataset.quick;
+  if (q === 'terminal') return call(() => api.openTerminal({}));
+  return call(() => api.openTool(q));
+}));
+
+// ---------- conexões ----------
+let conns = [];
+function formData() {
+  const f = new FormData($('#connForm'));
+  return { name: f.get('name') || f.get('host'), type: f.get('type'), host: f.get('host').trim(), port: f.get('port').trim(),
+    user: f.get('user').trim(), fullscreen: !!f.get('fullscreen'), multimon: !!f.get('multimon') };
+}
+async function connect(c) {
+  const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
+  const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
+  const box = $('#connHint'); if (!r?.ok || !box) return;
+  box.textContent = r.hint || '';
+  if (r.uri) {
+    const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+    const a = document.createElement('a'); a.className = 'button primary'; a.href = r.uri; a.textContent = r.uriLabel || 'Abrir app'; if (api.embedded) { a.target = '_blank'; a.rel = 'noopener'; }
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copiar link';
+    b.onclick = () => copyText(r.uri);
+    wrap.append(a, b);
+    for (const [label, uri] of r.variants || []) {
+      if (uri === r.uri) continue;
+      const v = document.createElement('a'); v.className = 'button'; v.href = uri; v.textContent = label; if (api.embedded) { v.target = '_blank'; v.rel = 'noopener'; } wrap.appendChild(v);
+    }
+    if (r.copyHost) { const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Copiar endereço'; c.onclick = () => copyText(r.copyHost); wrap.appendChild(c); }
+    box.appendChild(wrap);
+  }
+}
+$('#connForm').addEventListener('submit', (e) => { e.preventDefault(); connect(formData()); });
+$('#saveConn').addEventListener('click', async () => {
+  const c = formData(); if (!c.host) return toast('Informe o host', true);
+  conns.push({ ...c, id: Date.now() }); await persist(); toast('Salvo nos favoritos');
+});
+async function persist() { await api.saveConnections(conns); renderConns(); }
+function renderConns() {
+  const box = $('#connList'); box.innerHTML = '';
+  if (!conns.length) { box.innerHTML = '<p class="muted">Nenhuma conexão salva ainda.</p>'; return; }
+  for (const c of conns) {
+    const row = document.createElement('div'); row.className = 'card conn';
+    row.innerHTML = '<span class="pill"></span><div class="meta"><strong></strong><small></small></div><button class="primary">Conectar</button><button class="ghost">Remover</button>';
+    row.querySelector('.pill').textContent = c.type.toUpperCase();
+    row.querySelector('strong').textContent = c.name;
+    row.querySelector('small').textContent = `${c.user ? c.user + ' @ ' : ''}${c.host}${c.port ? ':' + c.port : ''}`;
+    row.querySelector('.primary').onclick = () => connect(c);
+    row.querySelector('.ghost').onclick = () => { conns = conns.filter((x) => x.id !== c.id); persist(); };
+    box.appendChild(row);
+  }
+}
+async function loadConns() { const r = await api.listConnections(); conns = r.list || []; renderConns(); }
+$('#exportConns').addEventListener('click', () => {
+  const text = JSON.stringify(conns, null, 2);
+  if (api.download) api.download('stellma-favoritos.json', text, 'application/json');
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = 'stellma-favoritos.json'; a.click(); }
+});
+$('#importConns').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const list = JSON.parse(await f.text()); if (!Array.isArray(list)) throw 0; conns = list; await persist(); toast(`${list.length} favoritos importados`); }
+  catch { toast('Arquivo inválido', true); }
+  e.target.value = '';
+});
+
+// ---------- comandos ----------
+function buildTermButtons() {
+  const box = $('#termButtons'); if (!box) return;
+  const opts = info.platform === 'win32'
+    ? [['cmd', 'Prompt de Comando (cmd)'], ['powershell', 'PowerShell'], ['wt', 'Windows Terminal']]
+    : info.platform === 'darwin' ? [['terminal', 'Terminal'], ['iterm', 'iTerm2']] : [['default', 'Terminal']];
+  box.innerHTML = '';
+  for (const [kind, label] of opts) {
+    const b = document.createElement('button'); b.textContent = 'Abrir ' + label;
+    b.onclick = () => call(() => api.openTerminal({ kind })); box.appendChild(b);
+  }
+}
+function fill(cmd) {
+  const host = $('#cmdHost').value.trim() || 'HOST';
+  const port = $('#cmdPort').value.trim() || '3389';
+  return cmd.replaceAll('{host}', host).replaceAll('{port}', port);
+}
+function renderCmdLib() {
+  const os = $('#cmdOs').value; const box = $('#cmdLib'); box.innerHTML = '';
+  for (const g of window.STELLMA_COMMANDS[os]) {
+    const h = document.createElement('h3'); h.textContent = g.group; box.appendChild(h);
+    for (const [label, cmd, kind] of g.items) {
+      const row = document.createElement('div'); row.className = 'card cmd';
+      row.innerHTML = '<div class="meta"><strong></strong><code></code></div><div class="actions"></div>';
+      row.querySelector('strong').textContent = label + (kind === 'ps' ? ' · PowerShell' : '');
+      row.querySelector('code').textContent = fill(cmd);
+      const acts = row.querySelector('.actions');
+      const add = (txt, fn, cls = '') => { const b = document.createElement('button'); b.textContent = txt; b.className = cls; b.onclick = fn; acts.appendChild(b); };
+      add('Copiar', () => copyText(fill(cmd)), 'primary');
+      if (!WEB && os === info.platform) {
+        add('Rodar aqui', () => { show('term'); runInto(fill(cmd), $('#output')); });
+        add('No terminal', () => call(() => api.openTerminal({ kind: kind === 'ps' ? 'powershell' : 'default', command: fill(cmd) })));
+      }
+      if (WEB && api.canDownload && !api.mobile && os === 'win32') add('.bat', () => downloadBat(label, fill(cmd), kind));
+      box.appendChild(row);
+    }
+  }
+}
+function downloadBat(label, cmd, kind) {
+  const line = kind === 'ps' ? `powershell -NoExit -Command "${cmd.replace(/"/g, '\\"')}"` : `${cmd}\r\npause`;
+  const text = `@echo off\r\nREM Gerado pelo Stellma: ${label}\r\n${line}\r\n`;
+  api.download(`stellma-${label.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}.bat`, text, 'application/x-bat');
+  toast('Arquivo .bat baixado. Dê dois cliques para rodar.');
+}
+['#cmdHost', '#cmdPort', '#cmdOs'].forEach((s) => $(s).addEventListener('input', renderCmdLib));
+
+// execução ao vivo (somente desktop)
+let currentRun = null; const outputs = {};
+function runInto(command, pre) {
+  pre.textContent = `$ ${command}\n`;
+  api.run(command).then((r) => { if (r.ok) { currentRun = r.id; outputs[r.id] = pre; } else toast(r.error, true); });
+}
+if (!WEB) {
+  api.onData(({ id, data }) => { const p = outputs[id]; if (p) { p.textContent += data; p.scrollTop = p.scrollHeight; } });
+  api.onExit(({ id, code }) => { const p = outputs[id]; if (p) p.textContent += `\n[fim, código ${code}]\n`; if (currentRun === id) currentRun = null; });
+  $('#runForm').addEventListener('submit', (e) => { e.preventDefault(); const c = $('#runInput').value.trim(); if (c) runInto(c, $('#output')); });
+  $('#stopRun').addEventListener('click', () => currentRun && api.kill(currentRun));
+}
+
+// ---------- rede ----------
+function buildNetTools() {
+  if (WEB && !api.canFetch) {
+    $('#netForm').remove();
+    $('#netOutput').outerHTML = '<p class="hint">Aqui no link os testes de rede ficam bloqueados pelo navegador. Use a aba <b>Comandos</b> (ping, DNS, teste de porta) ou abra o arquivo <code>stellma-web.html</code> no computador.</p>';
+    return;
+  }
+  const opts = WEB
+    ? [['dns', 'DNS (registros A)'], ['dns6', 'DNS (registros AAAA)'], ['mx', 'DNS (e-mail / MX)'], ['httpping', 'Latência HTTPS (4x)'], ['publicip', 'Meu IP público']]
+    : [['ping', 'Ping'], ['trace', 'Traceroute'], ['dns', 'DNS (nslookup)'], ['port', 'Testar porta (host:porta)'], ['ipconfig', 'Meus IPs / interfaces'], ['ports', 'Portas abertas nesta máquina']];
+  $('#netTool').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+}
+$('#netForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const tool = $('#netTool').value; const host = $('#netHost').value.trim(); const out = $('#netOutput');
+  if (!WEB) { const r = await call(() => api.netCommand(tool, host)); if (r?.ok) runInto(r.command, out); return; }
+  out.textContent = 'Rodando…\n';
+  try {
+    if (tool === 'publicip') { const r = await api.publicIp(); out.textContent = `IP público: ${r.ip}\n`; return; }
+    if (!host) { out.textContent = 'Informe um host.'; return; }
+    if (tool === 'httpping') {
+      const r = await api.httpPing(host); if (!r.ok) throw new Error(r.error);
+      const valid = r.times.filter((t) => t !== null);
+      out.textContent = r.times.map((t, i) => `#${i + 1}  ${t === null ? 'sem resposta' : t + ' ms'}`).join('\n') +
+        (valid.length ? `\n\nmédia ${Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)} ms` : '') +
+        '\n\n(Medido pelo navegador via HTTPS. Para ICMP/ping real, use a aba Comandos.)';
+      return;
+    }
+    const type = { dns: 'A', dns6: 'AAAA', mx: 'MX' }[tool];
+    const r = await api.dns(host, type); if (!r.ok) throw new Error(r.error);
+    out.textContent = r.answers.length ? r.answers.join('\n') : 'Nenhum registro encontrado.';
+  } catch (err) { out.textContent = 'Erro: ' + err.message; }
+});
+
+// ---------- configurações do sistema ----------
+const TOOL_LABELS = {
+  taskmgr: 'Gerenciador de tarefas', explorer: 'Arquivos', control: 'Painel de Controle', settings: 'Configurações',
+  services: 'Serviços', eventvwr: 'Visualizador de Eventos', devmgmt: 'Gerenciador de Dispositivos', regedit: 'Editor de Registro',
+  network: 'Rede', printers: 'Impressoras', sysinfo: 'Informações do sistema', snip: 'Captura de tela', console: 'Console (logs)',
+  diskutil: 'Utilitário de Disco', keychain: 'Acesso às Chaves', screenshot: 'Captura de tela', sharing: 'Compartilhamento',
+  remotedesktop: 'Área de Trabalho Remota (ativar)', windowsupdate: 'Windows Update', display: 'Tela / monitores', apps: 'Aplicativos instalados',
+  about: 'Sobre este PC', bluetooth: 'Bluetooth', sound: 'Som', storage: 'Armazenamento', defender: 'Segurança do Windows', wifi: 'Redes Wi-Fi',
+  security: 'Privacidade e Segurança', softwareupdate: 'Atualização de Software', screensharing: 'Compartilhamento de Tela',
+};
+function buildTools() {
+  const box = $('#toolGrid'); box.innerHTML = '';
+  if (!info.tools.length) {
+    box.innerHTML = info.platform === 'ios'
+      ? '<p class="muted">No iPhone e iPad a Apple não deixa sites abrirem os Ajustes. Abra o Stellma no Windows ou Mac para ver os atalhos do sistema.</p>'
+      : '<p class="muted">Abra no Windows ou Mac para ver os atalhos deste sistema.</p>';
+    return;
+  }
+  for (const id of info.tools) {
+    const b = document.createElement('button'); b.className = 'tile'; b.textContent = TOOL_LABELS[id] || id;
+    b.onclick = () => call(() => api.openTool(id)); box.appendChild(b);
+  }
+}
+
+// ---------- claude ----------
+function renderInstall() {
+  if (WEB && api.mobile) { $('#claudeInstall').closest('.card').querySelector('p').textContent = 'No celular, use o Claude Code pela web ou pelo app Claude. Para instalar no computador, copie o comando:'; }
+  $('#claudeInstall').textContent = info.platform === 'win32' ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash';
+}
+$('#copyInstall').addEventListener('click', () => copyText($('#claudeInstall').textContent));
+if (!WEB) {
+  $('#pickDir').addEventListener('click', async () => { const r = await call(() => api.pickFolder()); if (r?.path) $('#claudeDir').value = r.path; });
+  $('#openClaude').addEventListener('click', () => call(() => api.openClaude({ cwd: $('#claudeDir').value.trim() || undefined }), 'Abrindo Claude Code…'));
+}
+
+loadInfo(); loadConns();
+
+</script>
+</body>
+</html>
