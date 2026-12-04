@@ -1,4 +1,4 @@
-// Testes da versão web no Mac (Safari e Chrome). Rodar: npm run test:mac
+// Testes da versão web no Mac (Safari, Chrome e Firefox). Rodar: npm run test:mac
 // Usa o Chromium do Playwright fingindo ser um Mac: user agent, navigator.platform e sem toque.
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -7,6 +7,7 @@ let pass = 0, fail = 0;
 const ok = (c, name, extra = '') => { if (c) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, extra); } };
 
 const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+const FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0';
 const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const data = {
@@ -25,7 +26,7 @@ const data = {
 const MAC = ([ua, d]) => {
   Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' });
   Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 0 });
-  if (/Version\/.*Safari/.test(ua)) Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
+  if (!/Chrome\//.test(ua)) Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
   else Object.defineProperty(navigator, 'userAgentData', { get: () => ({ platform: 'macOS', brands: [{ brand: 'Google Chrome', version: '131' }] }) });
   window.__opened = []; window.__copied = [];
   try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied.push(t); } } }); } catch {}
@@ -52,7 +53,7 @@ function serve() {
   const srv = await serve(); const base = `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch();
 
-  for (const [label, ua] of [['Safari', SAFARI], ['Chrome', CHROME]]) {
+  for (const [label, ua] of [['Safari', SAFARI], ['Chrome', CHROME], ['Firefox', FIREFOX]]) {
     console.log(`\nMac · ${label}`);
     const ctx = await b.newContext({ userAgent: ua, viewport: { width: 1280, height: 800 }, acceptDownloads: true });
     await ctx.addInitScript(MAC, [ua, JSON.stringify(data)]);
