@@ -360,6 +360,7 @@
     if (loose.length) { tree.append(el('div', 'loose-title', 'Sem grupo')); loose.forEach((s) => tree.append(serverRow(s, 0))); }
     if (!tree.children.length) tree.append(el('p', 'muted', q ? 'Nada encontrado.' : 'Nenhum grupo ainda. Toque em "+ Novo grupo" (ex.: Grupo GTO) e depois no + do grupo para adicionar servidores.'));
     renderCreds();
+    if (window.stellmaDashboard) window.stellmaDashboard.renderRecent();
   }
   $('#treeSearch').addEventListener('input', render);
   function renderCreds() {
@@ -412,6 +413,6 @@
     e.target.value = '';
   });
 
-  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load };
+  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load, connect: (s) => connectServer(s) };
   load();
 })();

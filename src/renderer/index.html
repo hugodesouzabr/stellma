@@ -31,6 +31,40 @@
     <section id="view-home" class="view active">
       <h1>Visão geral</h1>
       <p class="mode-note" data-only="web">Versão web: roda no navegador, sem instalar nada. Conexões RDP baixam um arquivo que abre no cliente do sistema, e os comandos são copiados para você colar no terminal.</p>
+      <div id="dash" class="dash">
+        <div id="dashNet" class="dash-grid">
+          <div class="card dash-card">
+            <span class="dash-label">Internet</span>
+            <div id="dashOnline" class="dash-big">…</div>
+            <div class="dash-sub">IP público <strong id="dashIp">…</strong></div>
+            <div class="dash-sub" id="dashIsp"></div>
+          </div>
+          <div class="card dash-card">
+            <span class="dash-label">Latência (equivalente ao ping)</span>
+            <div id="dashPing" class="dash-ping">
+              <div data-target="Cloudflare">Cloudflare <strong>…</strong></div>
+              <div data-target="Google">Google <strong>…</strong></div>
+              <div data-target="Microsoft">Microsoft <strong>…</strong></div>
+            </div>
+            <div class="dash-sub"><span id="dashPingWhen"></span> <button type="button" class="link" id="dashPingBtn">Atualizar</button></div>
+            <p class="hint dash-note">O navegador não faz ping ICMP: este é o tempo de ida e volta por HTTPS, que é o número mais próximo do ping.</p>
+          </div>
+          <div class="card dash-card dash-speed">
+            <span class="dash-label">Velocidade da internet</span>
+            <div class="dash-speed-row">
+              <div><small>Download</small><div id="dashDown" class="dash-big">—</div></div>
+              <div><small>Upload</small><div id="dashUp" class="dash-big">—</div></div>
+            </div>
+            <div class="dash-sub">Latência <strong id="dashLat">—</strong></div>
+            <div class="actions"><button type="button" class="primary" id="dashSpeedBtn">Medir velocidade</button></div>
+            <p class="hint" id="dashSpeedStatus"></p>
+            <div id="dashHist" class="dash-hist"></div>
+          </div>
+        </div>
+        <h2>Conexões recentes</h2>
+        <div id="dashRecent" class="list"></div>
+      </div>
+      <h2>Este aparelho</h2>
       <div class="grid" id="sysGrid"></div>
       <h2>Ações rápidas</h2>
       <div class="quick">
@@ -253,5 +287,6 @@
   <script src="commands.js"></script>
   <script src="app.js"></script>
   <script src="connections.js"></script>
+  <script src="dashboard.js"></script>
 </body>
 </html>

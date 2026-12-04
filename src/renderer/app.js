@@ -41,7 +41,7 @@ async function loadInfo() {
   const rows = [
     ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', info.hostname],
     ['Usuário', info.user], ['Navegador', info.browser], ['Processador', info.cpus], ['Memória', info.memory], ['Tela', info.screen],
-    ['Conexão', [info.online, info.connection].filter(Boolean).join(' · ')], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
+    ['Conexão', info.online], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
     ['Ligado há', info.uptime], ['IPs', (info.ips || []).join('\n')],
   ];
   $('#sysGrid').innerHTML = '';
@@ -51,7 +51,7 @@ async function loadInfo() {
     d.innerHTML = '<span></span><strong></strong>';
     d.children[0].textContent = k; d.children[1].textContent = v; $('#sysGrid').appendChild(d);
   }
-  if (WEB && api.canFetch) addPublicIp();
+  // IP público fica no painel (dashboard.js)
   if (WEB && !api.canDownload) $('#exportConns')?.remove();
   if (['win32', 'darwin'].includes(info.platform)) $('#cmdOs').value = info.platform;
   buildTermButtons(); buildTools(); buildNetTools(); renderCmdLib(); renderInstall();
@@ -107,6 +107,7 @@ async function connect(c, box = $('#connHint')) {
 async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
+  if (r?.ok && window.stellmaDashboard) window.stellmaDashboard.noteRecent(c);
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
   if (r.file && api.canDownload) {
