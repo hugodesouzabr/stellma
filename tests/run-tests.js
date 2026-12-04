@@ -110,12 +110,7 @@ async function rotateIfAsked(p) {
     ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'sem rolagem lateral');
     await quickConn(f, '10.0.0.5', 'EMPRESA\\hugo');
     await f.tap('#connectFromForm'); await p.waitForTimeout(300);
-    ok(await f.isVisible('#rotate') && (await f.evaluate(() => window.__opened.length)) === 0, 'celular em pé: pede para girar e ainda não abre o app');
-    ok(await f.isVisible('#rotateAnyway') && await f.isVisible('#rotateCancel'), 'dá para abrir na vertical mesmo ou cancelar');
-    const v0 = p.viewportSize();
-    await p.setViewportSize({ width: v0.height, height: v0.width }); await p.waitForTimeout(800);
-    ok(!(await f.isVisible('#rotate')), 'ao girar para a horizontal, o aviso some');
-    await p.setViewportSize(v0); await p.waitForTimeout(200);
+    ok(!(await f.isVisible('#rotate')), 'não pede para girar: abre o Windows App direto');
     let opened = await f.evaluate(() => window.__opened);
     ok(opened.length === 1, 'tocar em Conectar abre um link rdp', JSON.stringify(opened));
     ok(opened[0] && opened[0].protocol === 'rdp:', 'o navegador reconhece o link como rdp:', JSON.stringify(opened[0]));
