@@ -463,6 +463,10 @@ body.sheet-open { overflow: hidden; }
     o = { ...DEFAULTS, ...o };
     const L = [`full address:s:${o.host}${o.port ? ':' + o.port : ''}`];
     if (o.user) L.push(`username:s:${o.user}`);
+    // Tela fixa em paisagem: sem redimensionar pela orientação do aparelho (servidores Windows 10+/2016+
+    // aceitam redimensionar e por isso a sessão seguia o celular em pé)
+    const [w, h] = /^\d{3,5}x\d{3,5}$/.test(o.resolution || '') ? o.resolution.split('x').map(Number) : [1920, 1080];
+    L.push('dynamic resolution:i:0', 'smart sizing:i:1', `desktopwidth:i:${Math.max(w, h)}`, `desktopheight:i:${Math.min(w, h)}`);
     if (o.audio && o.audio !== 'local') L.push(`audiomode:i:${{ remote: 1, off: 2 }[o.audio]}`);
     if (o.gateway) L.push(`gatewayhostname:s:${o.gateway}`, 'gatewayusagemethod:i:1');
     return L.join('\r\n') + '\r\n';
