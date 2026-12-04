@@ -22,6 +22,20 @@ fs.writeFileSync(path.join(site, 'icon.svg'), icon);
 fs.writeFileSync(path.join(site, 'manifest.webmanifest'), JSON.stringify({ name: APP_NAME, short_name: APP_NAME, start_url: './', display: 'standalone', background_color: '#0f1117', theme_color: '#0f1117', icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 2));
 fs.writeFileSync(path.join(site, 'index.html'), html.replace(`<title>${APP_NAME}</title>`, `<title>${APP_NAME}</title>\n  <link rel="manifest" href="manifest.webmanifest">\n  <link rel="icon" href="icon.svg">\n  <link rel="apple-touch-icon" href="apple-touch-icon.png">`));
 fs.writeFileSync(path.join(site, '.nojekyll'), '');
+// Versão do site: o iPhone guarda a página em cache (o GitHub Pages manda guardar por 10 min). Ao abrir,
+// a página confere version.json sem cache e, se houver versão nova, recarrega sozinha uma vez.
+{
+  const idx = path.join(site, 'index.html'); const page = fs.readFileSync(idx, 'utf8');
+  const V = require('crypto').createHash('sha1').update(page + (fs.existsSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt')) ? fs.readFileSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt'), 'utf8') : '')).digest('hex').slice(0, 7);
+  fs.writeFileSync(path.join(site, 'version.json'), JSON.stringify({ v: V }));
+  const upd = `<script>window.STELLMA_VERSION = ${JSON.stringify(V)};
+(function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+  if (!j || !j.v || j.v === window.STELLMA_VERSION) return; var k = 'stellma.reloadedFor';
+  try { if (sessionStorage.getItem(k) === j.v) return; sessionStorage.setItem(k, j.v); } catch (e) { return; }
+  location.replace(location.pathname + '?v=' + j.v + location.hash);
+}).catch(function () {}); } catch (e) {} })();</script>`;
+  fs.writeFileSync(idx, page.replace('<link rel="manifest"', upd + '\n  <link rel="manifest"'));
+}
 // Atalho do iPhone "StellMa Conectar" (assinado no Mac): o site oferece instalar no primeiro Conectar
 const sc = path.join(__dirname, '..', 'shortcut', 'stellma-conectar.shortcut');
 if (fs.existsSync(sc)) {

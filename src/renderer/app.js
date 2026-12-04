@@ -1,6 +1,7 @@
 // Interface do app. Mesma UI para a versão web (navegador) e para o app desktop opcional.
 const api = window.stellma;
 const WEB = api.mode === 'web';
+if (window.STELLMA_VERSION && document.getElementById('appVersion')) document.getElementById('appVersion').textContent = 'v' + window.STELLMA_VERSION;
 // Nome do app vem do package.json (build web substitui __APP_NAME__; no desktop vem do preload)
 const APP_NAME = api.appName || (document.title.includes('__APP_NAME__') ? 'App' : document.title);
 document.title = APP_NAME; document.querySelectorAll('.app-name').forEach((e) => { e.textContent = APP_NAME; });
@@ -135,7 +136,7 @@ function updateRotate() {
   if (!rotatePending) return;
   const land = !portrait();
   $('#rotateGo').hidden = !land;
-  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Primeira conexão com este servidor: vire o celular na horizontal. Ele abre sozinho.';
+  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Vire o celular para conectar. Abre sozinho.';
   if (land && !rotatePending.fired) { rotatePending.fired = true; const p = rotatePending; setTimeout(() => { if (rotatePending === p) finishRotate(); }, 350); }
 }
 function finishRotate() {
