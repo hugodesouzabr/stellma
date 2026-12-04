@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1117">
+  <meta name="theme-color" content="#0B1526">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,38 +14,137 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="logo">✦</span> <span class="app-name">__APP_NAME__</span></div>
+    <div class="brand"><span class="logo" data-icon="logo" data-icon-size="34"></span><div><span class="app-name">__APP_NAME__</span><small>Monitoramento e Ferramentas de TI</small></div></div>
     <nav>
-      <button data-view="home" class="active">Início</button>
-      <button data-view="conn">Conexões remotas</button>
-      <button data-view="term">Comandos</button>
-      <button data-view="net">Rede</button>
-      <button data-view="tools">Configurações do sistema</button>
-      <button data-view="claude">Claude Code</button>
+      <button data-view="home" data-icon="home" class="active">Home</button>
+      <button data-view="conn" data-icon="servers">Servidores &amp; Equipamentos</button>
+      <button data-view="conn" data-icon="groups" data-focus="groups">Grupos / Empresas</button>
+      <button data-view="infra" data-icon="tools">Ferramentas</button>
+      <button data-view="term" data-icon="terminal">Comandos</button>
+      <hr>
+      <button data-view="alerts" data-icon="bell">Alertas e histórico</button>
+      <button data-view="tools" data-icon="settings">Configurações do sistema</button>
+      <button data-view="claude" data-icon="claude">Claude Code</button>
+      <hr>
+      <button type="button" data-icon="ticket" class="soon" disabled>Chamados <span class="tag">Em breve</span></button>
     </nav>
-    <div class="os-badge" id="osBadge">…</div>
+    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">__APP_NAME__</span> <span id="osBadge" class="muted">…</span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
   </aside>
 
   <main>
-    <!-- INÍCIO -->
+    <header class="topbar">
+      <div class="top-title"><span class="top-ico" id="topIco" data-icon="home" data-icon-size="26"></span><div><h1 id="topTitle">Home</h1><small id="topSub">Tudo o que você precisa, em um só lugar</small></div></div>
+      <div class="top-search" data-icon="search"><input id="globalSearch" type="search" placeholder="Pesquisar servidor, IP ou ferramenta..." autocomplete="off" autocapitalize="off" spellcheck="false"><div id="searchResults" class="search-results" hidden></div></div>
+      <button type="button" class="bell" id="bellBtn" data-icon="bell" aria-label="Alertas"><span class="badge" id="bellCount" hidden>0</span></button>
+    </header>
+
+    <!-- HOME -->
     <section id="view-home" class="view active">
-      <h1>Visão geral</h1>
-      <p class="mode-note" data-only="web">Versão web: roda no navegador, sem instalar nada. Conexões RDP baixam um arquivo que abre no cliente do sistema, e os comandos são copiados para você colar no terminal.</p>
-      <div class="grid" id="sysGrid"></div>
-      <h2>Ações rápidas</h2>
-      <div class="quick">
-        <button class="tile" data-goto="conn">Nova conexão RDP / SSH / VNC</button>
-        <button class="tile" data-goto="term">Comandos prontos</button>
-        <button class="tile" data-quick="settings">Configurações do sistema</button>
-        <button class="tile" data-quick="network">Configurações de rede</button>
-        <button class="tile" data-only="desktop" data-quick="terminal">Abrir terminal</button>
-        <button class="tile" data-only="desktop" data-quick="taskmgr">Gerenciador de tarefas</button>
+      <div class="home-grid">
+        <div class="home-main">
+          <div class="card banner">
+            <div class="banner-text">
+              <h2 class="banner-title">Bem-vindo ao <span class="app-name">__APP_NAME__</span></h2>
+              <p>Monitore, diagnostique e gerencie sua infraestrutura de forma simples e eficiente.</p>
+              <div class="kpis">
+                <button type="button" class="kpi ok" data-goto="conn" data-icon="ok" data-icon-size="26"><b id="kpiOnline">0</b><small>Servidores Online</small></button>
+                <button type="button" class="kpi warn" data-goto="alerts" data-icon="alert" data-icon-size="26"><b id="kpiAlert">0</b><small>Com Alertas</small></button>
+                <button type="button" class="kpi bad" data-goto="alerts" data-icon="off" data-icon-size="26"><b id="kpiOffline">0</b><small>Offline</small></button>
+              </div>
+            </div>
+            <blockquote class="banner-quote">“Infraestrutura sob controle, sempre ao seu lado.”</blockquote>
+          </div>
+
+          <div class="sec-head"><h2><span data-icon="tools"></span> Ferramentas Rápidas</h2><small>Acesso imediato às principais ferramentas de rede</small></div>
+          <div class="tool-grid" id="homeTools"></div>
+
+          <div id="dash" class="dash">
+            <div class="sec-head"><h2><span data-icon="globe"></span> Internet agora</h2><small>Medido por este aparelho</small></div>
+            <div id="dashNet" class="dash-grid">
+              <div class="card dash-card">
+                <span class="dash-label">Internet</span>
+                <div id="dashOnline" class="dash-big">…</div>
+                <div class="dash-sub">IP público <strong id="dashIp">…</strong></div>
+                <div class="dash-sub" id="dashIsp"></div>
+              </div>
+              <div class="card dash-card">
+                <span class="dash-label">Latência (equivalente ao ping)</span>
+                <div id="dashPing" class="dash-ping">
+                  <div data-target="Cloudflare">Cloudflare <strong>…</strong></div>
+                  <div data-target="Google">Google <strong>…</strong></div>
+                  <div data-target="Microsoft">Microsoft <strong>…</strong></div>
+                </div>
+                <div class="dash-sub"><span id="dashPingWhen"></span> <button type="button" class="link" id="dashPingBtn">Atualizar</button></div>
+                <p class="hint dash-note">O navegador não faz ping ICMP: este é o tempo de ida e volta por HTTPS, que é o número mais próximo do ping.</p>
+              </div>
+              <div class="card dash-card dash-speed">
+                <span class="dash-label">Velocidade da internet</span>
+                <div class="dash-speed-row">
+                  <div><small>Download</small><div id="dashDown" class="dash-big">—</div></div>
+                  <div><small>Upload</small><div id="dashUp" class="dash-big">—</div></div>
+                </div>
+                <div class="dash-sub">Latência <strong id="dashLat">—</strong></div>
+                <div class="actions"><button type="button" class="primary" id="dashSpeedBtn">Medir velocidade</button></div>
+                <p class="hint" id="dashSpeedStatus"></p>
+                <div id="dashHist" class="dash-hist"></div>
+              </div>
+            </div>
+            <div class="card table-card">
+              <div class="sec-head in"><h2><span data-icon="bell" class="red"></span> Últimos Alertas</h2><button type="button" class="link" data-goto="alerts">Ver todos</button></div>
+              <div id="alertsHome" class="alerts"></div>
+            </div>
+            <div class="sec-head"><h2><span data-icon="history"></span> Conexões recentes</h2></div>
+            <div id="dashRecent" class="list"></div>
+          </div>
+        </div>
+
+        <aside class="home-side">
+          <div class="card side-card">
+            <h3>Status Geral</h3>
+            <div class="donut-wrap"><svg id="donut" viewBox="0 0 42 42" class="donut" aria-hidden="true"></svg><div class="donut-center"><b id="donutTotal">0</b><small>Equipamentos</small></div></div>
+            <div id="statusLegend" class="legend"></div>
+            <p class="hint" id="statusNote"></p>
+          </div>
+          <div class="card side-card">
+            <h3>Acesso Rápido</h3>
+            <div class="quick-links">
+              <button type="button" data-goto="conn" data-icon="servers">Servidores <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="conn" data-focus="groups" data-icon="groups">Grupos / Empresas <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="infra" data-icon="tools">Ferramentas <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="alerts" data-icon="bell">Alertas <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="tools" data-icon="settings">Configurações <span data-icon="chevron" data-icon-size="16"></span></button>
+            </div>
+          </div>
+          <div class="card side-card">
+            <h3>Este aparelho</h3>
+            <div id="sysGrid" class="sys-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FERRAMENTAS (INFRA) -->
+    <section id="view-infra" class="view">
+      <p class="hint view-hint">As 10 ferramentas são gratuitas. Rodam neste aparelho: alcançam a rede local e a VPN que estiver conectada nele.</p>
+      <div class="tool-grid" id="infraTools"></div>
+      <div id="toolPanel" class="card tool-panel" hidden></div>
+    </section>
+
+    <!-- ALERTAS E HISTÓRICO -->
+    <section id="view-alerts" class="view">
+      <div class="card table-card">
+        <div class="sec-head in"><h2><span data-icon="bell" class="red"></span> Alertas</h2><button type="button" class="link" id="clearAlerts">Limpar</button></div>
+        <div id="alertsAll" class="alerts"></div>
+      </div>
+      <p class="hint">Os alertas vêm dos testes feitos neste aparelho (botão Testar de cada servidor). O navegador não fica vigiando os servidores sozinho: sem um agente na rede, o status é o do último teste.</p>
+      <div class="card table-card">
+        <div class="sec-head in"><h2><span data-icon="gauge"></span> Histórico de velocidade</h2></div>
+        <div id="speedHistAll" class="dash-hist"></div>
       </div>
     </section>
 
     <!-- CONEXÕES -->
     <section id="view-conn" class="view">
-      <h1>Conexões remotas</h1>
       <div class="toolbar">
         <button type="button" class="primary" id="newGroupBtn">+ Novo grupo</button>
         <button type="button" id="newServerBtn">+ Servidor sem grupo</button>
@@ -53,6 +152,11 @@
         <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
       </div>
       <div class="searchbar"><input id="treeSearch" type="search" placeholder="Buscar servidor, IP ou grupo" autocomplete="off"></div>
+      <div id="winDirect" class="card win-direct" hidden>
+        <p id="winDirectMsg"></p>
+        <div class="actions" id="winDirectActions"></div>
+        <p class="hint" id="winDirectHelp" hidden></p>
+      </div>
       <div id="listHint" class="hint"></div>
       <div id="tree" class="tree" role="tree"></div>
 
@@ -78,6 +182,9 @@
               <label>IP / host de conexão<input name="host" placeholder="10.1.2.1" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
               <label class="narrow">Porta<input name="port" placeholder="3389" inputmode="numeric"></label>
               <label class="narrow">Protocolo<select name="type"><option value="rdp">RDP</option><option value="ssh">SSH</option><option value="vnc">VNC</option></select></label>
+            </div>
+            <div class="row">
+              <label>Portas para testar (opcional)<input name="ports" placeholder="ex.: 443, 1433, 5985" inputmode="numeric" autocapitalize="off"></label>
             </div>
             <div class="row">
               <label>Credencial<select name="credentialId"></select></label>
@@ -167,7 +274,6 @@
 
     <!-- COMANDOS -->
     <section id="view-term" class="view">
-      <h1>Comandos</h1>
       <div class="card" data-only="desktop">
         <div class="actions" id="termButtons"></div>
       </div>
@@ -190,27 +296,14 @@
       <div id="cmdLib"></div>
     </section>
 
-    <!-- REDE -->
-    <section id="view-net" class="view">
-      <h1>Rede</h1>
-      <form id="netForm" class="runbar">
-        <input id="netHost" placeholder="host ou IP (ex.: google.com)">
-        <select id="netTool"></select>
-        <button type="submit" class="primary">Rodar</button>
-      </form>
-      <pre id="netOutput" class="output"></pre>
-    </section>
-
     <!-- FERRAMENTAS -->
     <section id="view-tools" class="view">
-      <h1>Configurações do sistema</h1>
       <p class="hint" data-only="web">Cada botão abre a tela correspondente do sistema. O navegador pode pedir confirmação na primeira vez.</p>
       <div class="quick" id="toolGrid"></div>
     </section>
 
     <!-- CLAUDE -->
     <section id="view-claude" class="view">
-      <h1>Claude Code</h1>
       <div class="card" data-only="desktop">
         <p>Abre um terminal na pasta escolhida e inicia o <code>claude</code>.</p>
         <div class="row">
@@ -241,11 +334,34 @@
       <button type="button" class="ghost" id="rotateCancel">Cancelar</button>
     </div>
   </div>
+  <div id="activate" class="modal" hidden role="dialog" aria-labelledby="activateTitle">
+    <div class="card modal-card">
+      <h2 id="activateTitle">Primeira vez neste PC</h2>
+      <p id="activateMsg"></p>
+      <ol class="steps">
+        <li>Abra o arquivo <b>ativar-stellma.cmd</b> que acabou de baixar (dois cliques). Se o Windows avisar, clique em "Mais informações" e "Executar assim mesmo".</li>
+        <li>Quando aparecer <b>Pronto!</b>, clique em Conectar aqui embaixo.</li>
+      </ol>
+      <div class="actions">
+        <button type="button" class="primary" id="activateGo">Conectar</button>
+        <button type="button" id="activateAgain">Baixar de novo</button>
+        <button type="button" class="ghost" id="activateCancel">Cancelar</button>
+      </div>
+      <p class="hint">Este PC bloqueia arquivos .cmd? <button type="button" class="link" id="activateFile">Usar arquivo .rdp neste PC</button></p>
+      <p class="hint">É uma vez só, para o seu usuário, sem instalar programa. Depois o Conectar abre a Área de Trabalho Remota e entra direto com a senha salva.</p>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
+  <script src="icons.js"></script>
   <script src="rdp-options.js"></script>
+  <script src="server-check.js"></script>
+  <script src="windows-direct.js"></script>
   <script src="web-api.js"></script>
   <script src="commands.js"></script>
   <script src="app.js"></script>
+  <script src="status.js"></script>
   <script src="connections.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="infra-tools.js"></script>
 </body>
 </html>

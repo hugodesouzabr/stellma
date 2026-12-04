@@ -103,6 +103,30 @@
   };
 
   const LS = 'stellma.connections';
+  // Windows: Conectar direto no mstsc depois da ativação única neste PC (ver windows-direct.js)
+  const WD = 'stellma.winDirect';
+  const winDirect = {
+    available: platform === 'win32' && !embedded,
+    // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
+    // '3' = atual (senha + Testar); '2' = senha sem Testar; '1' = sem senha. As antigas pedem para ativar de novo.
+    // 'p' = arquivo de ativação baixado, esperando o usuário abrir (vira '3' quando ele confirma no Conectar)
+    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2', '3'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    ready: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    pending: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === 'p'; } catch { return false; } },
+    needsUpdate: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    canTest: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    key: () => { try { return ['2', '3', 'p'].includes(localStorage.getItem(WD)) ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
+    enable: () => {
+      const key = window.StellmaWinDirect.newKey();
+      download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(key), 'application/x-bat');
+      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, 'p'); } catch {}
+    },
+    // 'rdp' = neste PC o usuário preferiu baixar o .rdp (ex.: PC da empresa que bloqueia scripts)
+    useFile: () => { try { return localStorage.getItem(WD) === 'rdp'; } catch { return false; } },
+    setUseFile: () => { try { localStorage.setItem(WD, 'rdp'); localStorage.removeItem(WD + '.key'); } catch {} },
+    confirm: () => { try { if (localStorage.getItem(WD) === 'p') localStorage.setItem(WD, '3'); } catch {} },
+    disable: (quiet) => { if (!quiet) download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
+  };
   window.stellma = {
     mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
 
@@ -126,7 +150,7 @@
       if (!USER_RE.test(user || '')) return fail('Usuário inválido');
       if (opts.gateway && !HOST_RE.test(opts.gateway)) return fail('Gateway inválido');
       if (!opts.resolution) opts = { ...opts, resolution: opts.fullscreen === false ? 'fit' : 'full' }; // formato antigo
-      const fileText = window.StellmaRdp.buildRdpFile(opts);
+      const fileText = window.StellmaRdp.buildRdpFile(platform === 'win32' ? { ...opts, promptCredentials: false } : opts);
       const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
@@ -159,6 +183,14 @@
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
+      if (platform === 'win32' && winDirect.enabled()) {
+        // Ativado neste PC: abre o mstsc direto pelo link stellma: (o navegador só pergunta "Abrir?")
+        const key = winDirect.key();
+        const secret = opts.password && key ? await window.StellmaWinDirect.sealPassword(key, opts.password, host + (port ? ':' + port : '')) : '';
+        openUri(window.StellmaWinDirect.uri(fileText, secret));
+        return ok({ direct: true, withPassword: !!secret, hint: `${secret ? 'Entrando' : 'Abrindo a Área de Trabalho Remota'} → ${name || host}${secret ? ' com a senha salva' : ''}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
+          file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' } });
+      }
       download(file, fileText, 'application/x-rdp');
       if (platform === 'darwin') {
         // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
@@ -168,7 +200,7 @@
       }
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
-        : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });
+        : `Baixado ${file}. Clique no arquivo baixado para conectar. Na primeira vez marque "Lembrar-me" na janela de senha do Windows: nas próximas, entra direto.` });
     },
 
     openSsh: async ({ host, port, user }) => {
@@ -177,6 +209,12 @@
       const cmd = `ssh ${port ? '-p ' + port + ' ' : ''}${target}`;
       await copy(cmd);
       if (platform === 'darwin' || mobile) { const uri = `ssh://${target}${port ? ':' + port : ''}`; openUri(uri); return ok({ uri, uriLabel: 'Abrir no app de SSH', hint: mobile ? 'Abrindo no app de SSH (ex.: Termius). Comando também copiado.' : 'Abrindo no Terminal (comando também copiado).' }); }
+      if (platform === 'win32' && !embedded) {
+        // Windows 10/11 já trazem o cliente ssh: um .bat abre o Prompt de Comando já conectando
+        const bat = `@echo off\r\nREM Gerado pelo Stellma: SSH ${target}\r\ntitle SSH ${target}\r\n${cmd}\r\npause\r\n`;
+        return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal, ou baixe o .bat e dê dois cliques.`,
+          file: { name: `ssh-${target.replace(/[^A-Za-z0-9._-]+/g, '_')}.bat`, text: bat, type: 'application/x-bat', label: 'Abrir no Prompt (.bat)' } });
+      }
       return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
     },
 
@@ -217,6 +255,7 @@
       return ok({ times });
     },
 
+    winDirect,
     listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
     saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
   };

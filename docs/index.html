@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1117">
+  <meta name="theme-color" content="#0B1526">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,8 +16,8 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <style>
 :root {
-  --bg: #0f1117; --panel: #171a23; --card: #1e2230; --line: #2a2f40; --text: #e7e9ef; --muted: #8b91a5;
-  --accent: #7c6cff; --accent2: #a497ff; --bad: #ff6b6b; --ok: #4ade80;
+  --bg: #0B1526; --panel: #0A1424; --card: #12213A; --line: #1E3A5F; --text: #FFFFFF; --muted: #A9B8CC;
+  --accent: #1E88E5; --accent2: #29B6F6; --bad: #EF4444; --ok: #22C55E; --warn: #FACC15;
   font-family: -apple-system, "Segoe UI", system-ui, sans-serif; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -25,15 +25,30 @@
 body { margin: 0; display: flex; height: 100vh; background: var(--bg); color: var(--text); font-size: 14px; }
 .sidebar { width: 230px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 38px 12px 12px; -webkit-app-region: drag; }
 .sidebar button, .sidebar nav { -webkit-app-region: no-drag; }
-.brand { font-size: 20px; font-weight: 700; padding: 0 10px 18px; }
-.logo { color: var(--accent2); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+.brand > div { display: flex; flex-direction: column; }
+.brand .app-name { font-size: 22px; font-weight: 800; letter-spacing: .02em; }
+.brand small { color: var(--muted); font-size: 11.5px; }
+.logo { color: var(--accent2); display: inline-flex; }
 nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
-nav button { text-align: left; background: none; border: 0; color: var(--muted); padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+nav button { display: flex; align-items: center; gap: 12px; text-align: left; background: none; border: 0; color: #D5DEEA; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+nav button .ico { color: var(--muted); flex: 0 0 auto; }
 nav button:hover { background: var(--card); color: var(--text); }
-nav button.active { background: var(--accent); color: #fff; }
-.os-badge { font-size: 12px; color: var(--muted); padding: 10px; border-top: 1px solid var(--line); }
-main { flex: 1; overflow: auto; padding: 28px 36px; }
-.view { display: none; max-width: 980px; }
+nav button.active { background: linear-gradient(90deg, #1E6FE0, #2196F3); color: #fff; box-shadow: 0 4px 18px #1e88e540; }
+nav button.active .ico { color: #fff; }
+nav hr { border: 0; border-top: 1px solid var(--line); margin: 8px 4px; width: calc(100% - 8px); }
+nav button.soon { opacity: .5; cursor: default; }
+nav button.soon:hover { background: none; }
+.tag { margin-left: auto; background: #2a3a55; color: var(--muted); border-radius: 999px; padding: 2px 8px; font-size: 10.5px; }
+.side-foot { font-size: 12px; color: var(--muted); padding: 12px 8px 4px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.side-foot > div { display: flex; align-items: center; gap: 6px; }
+.side-foot .app-name { color: var(--text); font-weight: 600; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3B4F6E; flex: 0 0 auto; }
+.dot.ok, .dot.online { background: var(--ok); box-shadow: 0 0 6px #22c55e88; }
+.dot.alert { background: var(--warn); }
+.dot.bad, .dot.offline { background: var(--bad); }
+main { flex: 1; overflow: auto; padding: 22px 30px 36px; }
+.view { display: none; max-width: 1480px; }
 .view.active { display: block; }
 h1 { margin: 0 0 18px; font-size: 24px; }
 h2 { margin: 28px 0 12px; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
@@ -71,6 +86,7 @@ code { background: var(--bg); padding: 2px 6px; border-radius: 4px; }
 h3 { margin: 22px 0 8px; font-size: 14px; color: var(--accent2); }
 .mode-note { background: #7c6cff1a; border: 1px solid #7c6cff55; border-radius: 10px; padding: 12px 14px; color: var(--text); margin: 0 0 18px; }
 .hint { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+#view-tools > .hint { margin-bottom: 14px; }
 .cmd { display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin-bottom: 6px; }
 .cmd .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .cmd code { font: 12px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); background: none; padding: 0; word-break: break-all; }
@@ -179,43 +195,294 @@ body.sheet-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
 @media (orientation: landscape) { .phone { animation: none; transform: rotate(-90deg); border-color: var(--ok); } .phone span { background: var(--ok); } }
 .steps { margin: 10px 0 0; padding-left: 20px; color: var(--text, inherit); font-size: 14px; line-height: 1.5; }
+.win-direct { margin: 12px 0; }
+.win-direct p { margin: 0 0 10px; }
+/* Painel inicial */
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.dash-card { display: flex; flex-direction: column; gap: 8px; }
+.dash-label { color: var(--muted); font-size: 12px; }
+.dash-big { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-big.ok, .dash-ping .ok { color: var(--ok); }
+.dash-big.bad, .dash-ping .bad { color: var(--bad); }
+.dash-ping .warn { color: #fbbf24; }
+.dash-sub { color: var(--muted); font-size: 13px; }
+.dash-sub strong { color: var(--text); }
+.dash-ping div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.dash-ping strong { font-variant-numeric: tabular-nums; }
+.dash-note { margin: 0; font-size: 12px; }
+.dash-speed-row { display: flex; gap: 24px; }
+.dash-speed-row small { color: var(--muted); }
+.dash-hist { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dash-hist-row { padding: 2px 0; }
+button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px; font-size: 13px; }
+.dash-recent { display: flex; align-items: center; gap: 12px; }
+.dash-recent .meta { flex: 1; }
+/* Testar servidor */
+.check-list { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; max-width: 520px; }
+.check-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.check-row b { font-weight: 600; text-align: right; }
+.check-row.ok b { color: var(--ok); }
+.check-row.bad b { color: var(--bad); }
+
+/* ---------- Layout INFRA: barra superior ---------- */
+body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--bg) 60%) fixed, var(--bg); }
+.topbar { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; max-width: 1480px; }
+.top-title { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.top-ico { color: var(--accent2); display: inline-flex; }
+.top-title h1 { margin: 0; font-size: 26px; }
+.top-title small { color: var(--muted); }
+.top-search { position: relative; flex: 0 1 460px; display: flex; align-items: center; }
+.top-search > .ico { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
+.top-search input { width: 100%; border-radius: 999px; padding: 11px 16px 11px 44px; background: var(--card); }
+.search-results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 12px 40px #000a; }
+.search-results button { display: grid; grid-template-columns: 90px 1fr; grid-template-rows: auto auto; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; column-gap: 10px; }
+.search-results button:hover { background: #1a2d4d; }
+.search-results small { grid-row: span 2; color: var(--accent2); font-size: 11px; align-self: center; text-transform: uppercase; }
+.search-results span { color: var(--muted); font-size: 12px; }
+.search-results p { margin: 8px 10px; }
+.bell { position: relative; border-radius: 50%; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.bell .badge { position: absolute; top: -3px; right: -3px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; min-width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; padding: 0 5px; }
+/* ---------- Home ---------- */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
+.home-main { min-width: 0; }
+.home-side { display: flex; flex-direction: column; gap: 14px; }
+.card { background: linear-gradient(180deg, #13243f, #11203a); border-color: var(--line); }
+.banner { position: relative; overflow: hidden; display: flex; gap: 18px; align-items: flex-end; padding: 24px 26px; min-height: 210px;
+  background: linear-gradient(90deg, #0f2140 0%, #0f2140 45%, #0f214000 75%), repeating-linear-gradient(90deg, #12305a 0 46px, #0d2546 46px 52px), linear-gradient(180deg, #102a50, #0c1f3d); }
+.banner::after { content: ''; position: absolute; inset: 0 0 0 55%; background: repeating-linear-gradient(0deg, #29b6f61a 0 2px, transparent 2px 14px); pointer-events: none; }
+.banner-text { flex: 1; position: relative; z-index: 1; }
+.banner-title { margin: 0 0 6px; font-size: 28px; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 800; }
+.banner-title .app-name { color: var(--accent2); }
+.banner p { margin: 0 0 18px; color: #C9D6E6; }
+.kpis { display: flex; gap: 12px; flex-wrap: wrap; }
+.kpi { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 12px 18px; border-radius: 12px; min-width: 150px; }
+.kpi .ico { grid-row: span 2; }
+.kpi b { font-size: 26px; line-height: 1; }
+.kpi small { color: #D5DEEA; font-size: 12px; }
+.kpi.ok { background: #22c55e14; border-color: #22c55e66; } .kpi.ok .ico { color: var(--ok); }
+.kpi.warn { background: #facc1512; border-color: #facc1566; } .kpi.warn .ico { color: var(--warn); }
+.kpi.bad { background: #ef444414; border-color: #ef444466; } .kpi.bad .ico { color: var(--bad); }
+.banner-quote { position: relative; z-index: 1; margin: 0; max-width: 220px; font-size: 16px; color: #fff; font-weight: 600; align-self: center; }
+.banner-quote::after { content: ''; display: block; width: 36px; height: 3px; background: var(--accent); margin-top: 10px; border-radius: 2px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; margin: 24px 0 12px; flex-wrap: wrap; }
+.sec-head.in { margin: 0 0 10px; justify-content: space-between; }
+.sec-head h2 { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 17px; }
+.sec-head h2 .ico { color: var(--accent2); }
+.sec-head h2 .red .ico, .sec-head .red { color: var(--bad); }
+.sec-head small { color: var(--muted); margin-left: auto; }
+.tool-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tool-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 18px 10px; min-height: 128px; border-radius: 14px; background: linear-gradient(180deg, #15294a, #10203a); border: 1px solid var(--line); }
+.tool-tile .ico { color: var(--accent2); margin-bottom: 4px; }
+.tool-tile strong { font-size: 13px; letter-spacing: .03em; }
+.tool-tile small { color: var(--muted); font-size: 12px; }
+.tool-tile:hover, .tool-tile.active { border-color: var(--accent2); box-shadow: 0 0 0 1px #29b6f655, 0 6px 24px #1e88e540; }
+.tool-tile.featured { background: linear-gradient(180deg, #1a4a8a, #12305e); border-color: #2a8cff; box-shadow: 0 0 18px #1e88e566; }
+.tool-tile.featured .ico { color: #fff; }
+#dash .dash-grid { margin-bottom: 4px; }
+.table-card { margin-top: 18px; }
+.alerts { font-size: 13px; }
+.al-row { display: grid; grid-template-columns: 150px 1fr 120px 2fr; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--line); align-items: center; }
+.al-head { color: var(--muted); font-size: 12px; border-top: 0; }
+.al-row .dot { margin-right: 4px; }
+.side-card h3 { margin: 0 0 12px; color: var(--text); font-size: 15px; }
+.donut-wrap { position: relative; width: 170px; height: 170px; margin: 0 auto 10px; }
+.donut { width: 100%; height: 100%; transform: rotate(0deg); }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut-center b { font-size: 34px; } .donut-center small { color: var(--muted); }
+.legend { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.leg-row { display: grid; grid-template-columns: 1fr 36px 40px; align-items: center; }
+.leg-row b { text-align: right; } .leg-row small { text-align: right; color: var(--muted); }
+.leg-row span { display: flex; align-items: center; gap: 6px; }
+.quick-links { display: flex; flex-direction: column; }
+.quick-links button { display: flex; align-items: center; gap: 10px; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 11px 2px; text-align: left; }
+.quick-links button:first-child { border-top: 0; }
+.quick-links button > .ico { color: var(--accent2); }
+.quick-links button span { margin-left: auto; color: var(--muted); display: inline-flex; }
+.quick-links button:hover { color: var(--accent2); }
+.sys-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.sys-list .stat span { margin-bottom: 1px; }
+/* ---------- Ferramentas ---------- */
+.view-hint { margin: 0 0 14px; }
+.tool-panel { margin-top: 16px; }
+.tool-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.tool-head > .ico { color: var(--accent2); }
+.tool-head h2 { margin: 0; color: var(--text); font-size: 18px; text-transform: none; letter-spacing: .02em; }
+.tool-head small { color: var(--muted); }
+.tool-head > div { flex: 1; }
+.tool-form .row { align-items: flex-end; }
+.tool-out { margin-top: 6px; }
+.tool-out:empty { display: none; }
+.tool-out > strong { display: block; margin-bottom: 4px; }
+.kv { display: flex; flex-direction: column; max-width: 640px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.kv-row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.kv-row:first-child { border-top: 0; }
+.kv-row span { color: var(--muted); } .kv-row b { text-align: right; word-break: break-all; font-variant-numeric: tabular-nums; }
+.kv.ok { border-color: #22c55e88; } .kv.bad { border-color: #ef444488; }
+.tool-note { margin-top: 14px; } .tool-note p { margin: 6px 0 10px; } .tool-note .actions { align-items: center; }
+.bad-text { color: var(--bad); }
+.speed-mirror .dash-speed-row { flex-wrap: wrap; margin-top: 12px; }
+.node-main > .dot { margin-left: 2px; }
+@media (max-width: 1200px) { .home-grid { grid-template-columns: 1fr; } .home-side { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); } }
+@media (max-width: 1100px) { .tool-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .banner-quote { display: none; } }
+@media (max-width: 720px) {
+  .brand small { display: none; } .brand .app-name { font-size: 20px; } .brand { padding-bottom: 8px; }
+  nav hr, nav button.soon, .side-foot { display: none; }
+  nav button { padding: 8px 12px; } nav button .ico { width: 18px; height: 18px; }
+  .topbar { flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .top-title h1 { font-size: 21px; } .top-title small { display: none; }
+  .top-search { order: 3; flex: 1 1 100%; }
+  .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tool-tile { min-height: 108px; padding: 14px 8px; }
+  .banner { padding: 18px; min-height: 0; } .banner-title { font-size: 22px; }
+  .kpi { min-width: 0; flex: 1 1 30%; padding: 10px; grid-template-columns: 1fr; text-align: center; justify-items: center; }
+  .kpi .ico { grid-row: auto; }
+  .al-row { grid-template-columns: 1fr 1fr; } .al-head { display: none; }
+  .home-side { grid-template-columns: 1fr; }
+}
+
+/* Ativação no Conectar (Windows) */
+.modal { position: fixed; inset: 0; z-index: 60; background: #000a; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal-card { max-width: 520px; width: 100%; }
+.modal-card h2 { margin: 0 0 8px; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 20px; }
+.modal-card .steps { margin: 8px 0 16px; }
+.win-direct { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; }
+.win-direct p { margin: 0; flex: 1; }
 
 </style>
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="logo">✦</span> <span class="app-name">StellMa</span></div>
+    <div class="brand"><span class="logo" data-icon="logo" data-icon-size="34"></span><div><span class="app-name">StellMa</span><small>Monitoramento e Ferramentas de TI</small></div></div>
     <nav>
-      <button data-view="home" class="active">Início</button>
-      <button data-view="conn">Conexões remotas</button>
-      <button data-view="term">Comandos</button>
-      <button data-view="net">Rede</button>
-      <button data-view="tools">Configurações do sistema</button>
-      <button data-view="claude">Claude Code</button>
+      <button data-view="home" data-icon="home" class="active">Home</button>
+      <button data-view="conn" data-icon="servers">Servidores &amp; Equipamentos</button>
+      <button data-view="conn" data-icon="groups" data-focus="groups">Grupos / Empresas</button>
+      <button data-view="infra" data-icon="tools">Ferramentas</button>
+      <button data-view="term" data-icon="terminal">Comandos</button>
+      <hr>
+      <button data-view="alerts" data-icon="bell">Alertas e histórico</button>
+      <button data-view="tools" data-icon="settings">Configurações do sistema</button>
+      <button data-view="claude" data-icon="claude">Claude Code</button>
+      <hr>
+      <button type="button" data-icon="ticket" class="soon" disabled>Chamados <span class="tag">Em breve</span></button>
     </nav>
-    <div class="os-badge" id="osBadge">…</div>
+    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">StellMa</span> <span id="osBadge" class="muted">…</span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
   </aside>
 
   <main>
-    <!-- INÍCIO -->
+    <header class="topbar">
+      <div class="top-title"><span class="top-ico" id="topIco" data-icon="home" data-icon-size="26"></span><div><h1 id="topTitle">Home</h1><small id="topSub">Tudo o que você precisa, em um só lugar</small></div></div>
+      <div class="top-search" data-icon="search"><input id="globalSearch" type="search" placeholder="Pesquisar servidor, IP ou ferramenta..." autocomplete="off" autocapitalize="off" spellcheck="false"><div id="searchResults" class="search-results" hidden></div></div>
+      <button type="button" class="bell" id="bellBtn" data-icon="bell" aria-label="Alertas"><span class="badge" id="bellCount" hidden>0</span></button>
+    </header>
+
+    <!-- HOME -->
     <section id="view-home" class="view active">
-      <h1>Visão geral</h1>
-      <p class="mode-note" data-only="web">Versão web: roda no navegador, sem instalar nada. Conexões RDP baixam um arquivo que abre no cliente do sistema, e os comandos são copiados para você colar no terminal.</p>
-      <div class="grid" id="sysGrid"></div>
-      <h2>Ações rápidas</h2>
-      <div class="quick">
-        <button class="tile" data-goto="conn">Nova conexão RDP / SSH / VNC</button>
-        <button class="tile" data-goto="term">Comandos prontos</button>
-        <button class="tile" data-quick="settings">Configurações do sistema</button>
-        <button class="tile" data-quick="network">Configurações de rede</button>
-        <button class="tile" data-only="desktop" data-quick="terminal">Abrir terminal</button>
-        <button class="tile" data-only="desktop" data-quick="taskmgr">Gerenciador de tarefas</button>
+      <div class="home-grid">
+        <div class="home-main">
+          <div class="card banner">
+            <div class="banner-text">
+              <h2 class="banner-title">Bem-vindo ao <span class="app-name">StellMa</span></h2>
+              <p>Monitore, diagnostique e gerencie sua infraestrutura de forma simples e eficiente.</p>
+              <div class="kpis">
+                <button type="button" class="kpi ok" data-goto="conn" data-icon="ok" data-icon-size="26"><b id="kpiOnline">0</b><small>Servidores Online</small></button>
+                <button type="button" class="kpi warn" data-goto="alerts" data-icon="alert" data-icon-size="26"><b id="kpiAlert">0</b><small>Com Alertas</small></button>
+                <button type="button" class="kpi bad" data-goto="alerts" data-icon="off" data-icon-size="26"><b id="kpiOffline">0</b><small>Offline</small></button>
+              </div>
+            </div>
+            <blockquote class="banner-quote">“Infraestrutura sob controle, sempre ao seu lado.”</blockquote>
+          </div>
+
+          <div class="sec-head"><h2><span data-icon="tools"></span> Ferramentas Rápidas</h2><small>Acesso imediato às principais ferramentas de rede</small></div>
+          <div class="tool-grid" id="homeTools"></div>
+
+          <div id="dash" class="dash">
+            <div class="sec-head"><h2><span data-icon="globe"></span> Internet agora</h2><small>Medido por este aparelho</small></div>
+            <div id="dashNet" class="dash-grid">
+              <div class="card dash-card">
+                <span class="dash-label">Internet</span>
+                <div id="dashOnline" class="dash-big">…</div>
+                <div class="dash-sub">IP público <strong id="dashIp">…</strong></div>
+                <div class="dash-sub" id="dashIsp"></div>
+              </div>
+              <div class="card dash-card">
+                <span class="dash-label">Latência (equivalente ao ping)</span>
+                <div id="dashPing" class="dash-ping">
+                  <div data-target="Cloudflare">Cloudflare <strong>…</strong></div>
+                  <div data-target="Google">Google <strong>…</strong></div>
+                  <div data-target="Microsoft">Microsoft <strong>…</strong></div>
+                </div>
+                <div class="dash-sub"><span id="dashPingWhen"></span> <button type="button" class="link" id="dashPingBtn">Atualizar</button></div>
+                <p class="hint dash-note">O navegador não faz ping ICMP: este é o tempo de ida e volta por HTTPS, que é o número mais próximo do ping.</p>
+              </div>
+              <div class="card dash-card dash-speed">
+                <span class="dash-label">Velocidade da internet</span>
+                <div class="dash-speed-row">
+                  <div><small>Download</small><div id="dashDown" class="dash-big">—</div></div>
+                  <div><small>Upload</small><div id="dashUp" class="dash-big">—</div></div>
+                </div>
+                <div class="dash-sub">Latência <strong id="dashLat">—</strong></div>
+                <div class="actions"><button type="button" class="primary" id="dashSpeedBtn">Medir velocidade</button></div>
+                <p class="hint" id="dashSpeedStatus"></p>
+                <div id="dashHist" class="dash-hist"></div>
+              </div>
+            </div>
+            <div class="card table-card">
+              <div class="sec-head in"><h2><span data-icon="bell" class="red"></span> Últimos Alertas</h2><button type="button" class="link" data-goto="alerts">Ver todos</button></div>
+              <div id="alertsHome" class="alerts"></div>
+            </div>
+            <div class="sec-head"><h2><span data-icon="history"></span> Conexões recentes</h2></div>
+            <div id="dashRecent" class="list"></div>
+          </div>
+        </div>
+
+        <aside class="home-side">
+          <div class="card side-card">
+            <h3>Status Geral</h3>
+            <div class="donut-wrap"><svg id="donut" viewBox="0 0 42 42" class="donut" aria-hidden="true"></svg><div class="donut-center"><b id="donutTotal">0</b><small>Equipamentos</small></div></div>
+            <div id="statusLegend" class="legend"></div>
+            <p class="hint" id="statusNote"></p>
+          </div>
+          <div class="card side-card">
+            <h3>Acesso Rápido</h3>
+            <div class="quick-links">
+              <button type="button" data-goto="conn" data-icon="servers">Servidores <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="conn" data-focus="groups" data-icon="groups">Grupos / Empresas <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="infra" data-icon="tools">Ferramentas <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="alerts" data-icon="bell">Alertas <span data-icon="chevron" data-icon-size="16"></span></button>
+              <button type="button" data-goto="tools" data-icon="settings">Configurações <span data-icon="chevron" data-icon-size="16"></span></button>
+            </div>
+          </div>
+          <div class="card side-card">
+            <h3>Este aparelho</h3>
+            <div id="sysGrid" class="sys-list"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FERRAMENTAS (INFRA) -->
+    <section id="view-infra" class="view">
+      <p class="hint view-hint">As 10 ferramentas são gratuitas. Rodam neste aparelho: alcançam a rede local e a VPN que estiver conectada nele.</p>
+      <div class="tool-grid" id="infraTools"></div>
+      <div id="toolPanel" class="card tool-panel" hidden></div>
+    </section>
+
+    <!-- ALERTAS E HISTÓRICO -->
+    <section id="view-alerts" class="view">
+      <div class="card table-card">
+        <div class="sec-head in"><h2><span data-icon="bell" class="red"></span> Alertas</h2><button type="button" class="link" id="clearAlerts">Limpar</button></div>
+        <div id="alertsAll" class="alerts"></div>
+      </div>
+      <p class="hint">Os alertas vêm dos testes feitos neste aparelho (botão Testar de cada servidor). O navegador não fica vigiando os servidores sozinho: sem um agente na rede, o status é o do último teste.</p>
+      <div class="card table-card">
+        <div class="sec-head in"><h2><span data-icon="gauge"></span> Histórico de velocidade</h2></div>
+        <div id="speedHistAll" class="dash-hist"></div>
       </div>
     </section>
 
     <!-- CONEXÕES -->
     <section id="view-conn" class="view">
-      <h1>Conexões remotas</h1>
       <div class="toolbar">
         <button type="button" class="primary" id="newGroupBtn">+ Novo grupo</button>
         <button type="button" id="newServerBtn">+ Servidor sem grupo</button>
@@ -223,6 +490,11 @@ body.sheet-open { overflow: hidden; }
         <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
       </div>
       <div class="searchbar"><input id="treeSearch" type="search" placeholder="Buscar servidor, IP ou grupo" autocomplete="off"></div>
+      <div id="winDirect" class="card win-direct" hidden>
+        <p id="winDirectMsg"></p>
+        <div class="actions" id="winDirectActions"></div>
+        <p class="hint" id="winDirectHelp" hidden></p>
+      </div>
       <div id="listHint" class="hint"></div>
       <div id="tree" class="tree" role="tree"></div>
 
@@ -248,6 +520,9 @@ body.sheet-open { overflow: hidden; }
               <label>IP / host de conexão<input name="host" placeholder="10.1.2.1" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
               <label class="narrow">Porta<input name="port" placeholder="3389" inputmode="numeric"></label>
               <label class="narrow">Protocolo<select name="type"><option value="rdp">RDP</option><option value="ssh">SSH</option><option value="vnc">VNC</option></select></label>
+            </div>
+            <div class="row">
+              <label>Portas para testar (opcional)<input name="ports" placeholder="ex.: 443, 1433, 5985" inputmode="numeric" autocapitalize="off"></label>
             </div>
             <div class="row">
               <label>Credencial<select name="credentialId"></select></label>
@@ -337,7 +612,6 @@ body.sheet-open { overflow: hidden; }
 
     <!-- COMANDOS -->
     <section id="view-term" class="view">
-      <h1>Comandos</h1>
       <div class="card" data-only="desktop">
         <div class="actions" id="termButtons"></div>
       </div>
@@ -360,27 +634,14 @@ body.sheet-open { overflow: hidden; }
       <div id="cmdLib"></div>
     </section>
 
-    <!-- REDE -->
-    <section id="view-net" class="view">
-      <h1>Rede</h1>
-      <form id="netForm" class="runbar">
-        <input id="netHost" placeholder="host ou IP (ex.: google.com)">
-        <select id="netTool"></select>
-        <button type="submit" class="primary">Rodar</button>
-      </form>
-      <pre id="netOutput" class="output"></pre>
-    </section>
-
     <!-- FERRAMENTAS -->
     <section id="view-tools" class="view">
-      <h1>Configurações do sistema</h1>
       <p class="hint" data-only="web">Cada botão abre a tela correspondente do sistema. O navegador pode pedir confirmação na primeira vez.</p>
       <div class="quick" id="toolGrid"></div>
     </section>
 
     <!-- CLAUDE -->
     <section id="view-claude" class="view">
-      <h1>Claude Code</h1>
       <div class="card" data-only="desktop">
         <p>Abre um terminal na pasta escolhida e inicia o <code>claude</code>.</p>
         <div class="row">
@@ -411,7 +672,62 @@ body.sheet-open { overflow: hidden; }
       <button type="button" class="ghost" id="rotateCancel">Cancelar</button>
     </div>
   </div>
+  <div id="activate" class="modal" hidden role="dialog" aria-labelledby="activateTitle">
+    <div class="card modal-card">
+      <h2 id="activateTitle">Primeira vez neste PC</h2>
+      <p id="activateMsg"></p>
+      <ol class="steps">
+        <li>Abra o arquivo <b>ativar-stellma.cmd</b> que acabou de baixar (dois cliques). Se o Windows avisar, clique em "Mais informações" e "Executar assim mesmo".</li>
+        <li>Quando aparecer <b>Pronto!</b>, clique em Conectar aqui embaixo.</li>
+      </ol>
+      <div class="actions">
+        <button type="button" class="primary" id="activateGo">Conectar</button>
+        <button type="button" id="activateAgain">Baixar de novo</button>
+        <button type="button" class="ghost" id="activateCancel">Cancelar</button>
+      </div>
+      <p class="hint">Este PC bloqueia arquivos .cmd? <button type="button" class="link" id="activateFile">Usar arquivo .rdp neste PC</button></p>
+      <p class="hint">É uma vez só, para o seu usuário, sem instalar programa. Depois o Conectar abre a Área de Trabalho Remota e entra direto com a senha salva.</p>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
+  <script>
+// Ícones de linha (SVG) do layout INFRA. Qualquer elemento com data-icon="nome" recebe o ícone.
+(function (root) {
+  const P = {
+    logo: '<path d="M7 18a5 5 0 1 1 1.2-9.86A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><rect x="9.5" y="11" width="6" height="5.5" rx="1"/><path d="M11 13h3M11 15h3"/>',
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    servers: '<rect x="4" y="3" width="16" height="6" rx="1.5"/><rect x="4" y="11" width="16" height="6" rx="1.5"/><path d="M8 6h.01M8 14h.01M12 20v1M8 21h8"/>',
+    groups: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/>',
+    tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+    terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    claude: '<path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z"/>',
+    ticket: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    gauge: '<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 13l4-5"/><circle cx="12" cy="13" r="1.5"/><path d="M6.5 13H5M19 13h-1.5M12 6.5V5"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+    wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.2" r="1"/>',
+    route: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="19" r="2"/><path d="M8 5h4a4 4 0 0 1 4 4v1M16 14v1a4 4 0 0 1-4 4H8"/>',
+    ports: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h2v3H7zM11 10h2v3h-2zM15 10h2v3h-2z"/>',
+    browser: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/><path d="M8 14h8"/>',
+    mask: '<path d="M3 8c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0v3c0 4-3 7-6 7-1.5 0-2.3-1-3-2-.7 1-1.5 2-3 2-3 0-6-3-6-7z"/><path d="M6.5 11.5c1-.8 2.5-.8 3.5 0M14 11.5c1-.8 2.5-.8 3.5 0"/>',
+    ok: '<rect x="4" y="3" width="16" height="6" rx="1.5"/><rect x="4" y="11" width="16" height="6" rx="1.5"/><path d="M8 6h.01M8 14h.01"/>',
+    alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    off: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+  };
+  const svg = (name, size = 20) => `<svg class="ico" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+  function fill(scope) { (scope || document).querySelectorAll('[data-icon]').forEach((el) => { if (!el.querySelector('svg.ico')) el.insertAdjacentHTML('afterbegin', svg(el.dataset.icon, +el.dataset.iconSize || 20)); }); }
+  root.StellmaIcons = { svg, fill, names: Object.keys(P) };
+  if (typeof document !== 'undefined') fill();
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
   <script>
 // Opções de conexão RDP compartilhadas entre a versão web e o app desktop.
 (function (root) {
@@ -443,7 +759,9 @@ body.sheet-open { overflow: hidden; }
     if (o.admin) L.push('administrative session:i:1');
     if (o.gateway) L.push(`gatewayhostname:s:${o.gateway}`, 'gatewayusagemethod:i:1', 'gatewayprofileusagemethod:i:1');
     L.push(`autoreconnection enabled:i:${o.reconnect ? 1 : 0}`);
-    // Sem 'prompt for credentials': o app usa a credencial que já guardou e só pede se ela falhar
+    // Sem 'prompt for credentials': o app usa a credencial que já guardou e só pede se ela falhar.
+    // Windows (promptCredentials false): grava 0 explicitamente para o mstsc usar a senha do Gerenciador de Credenciais.
+    if (o.promptCredentials === false) L.push('prompt for credentials:i:0');
     L.push('authentication level:i:2', 'session bpp:i:32');
     if (o.user) L.push(`username:s:${o.user}`);
     return L.join('\r\n') + '\r\n';
@@ -475,6 +793,280 @@ body.sheet-open { overflow: hidden; }
 
   const api = { RESOLUTIONS, DEFAULTS, buildRdpFile, buildRdpMobile, uriExtras };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaRdp = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+// Testar um servidor: ping no IP e status das portas configuradas.
+// O navegador não faz ping ICMP nem abre conexão TCP em portas como 3389 ou 22. Por isso:
+//  - Windows com o "Conectar direto" ativado: o link stellma:test abre uma janela do PowerShell que faz o ping
+//    de verdade e testa cada porta (TCP) no próprio PC, com o resultado em verde/vermelho.
+//  - Windows sem ativação: baixa um .bat que faz o mesmo (dois cliques).
+//  - Qualquer aparelho: portas web (80, 443, 8080, 8443) são testadas aqui mesmo, pelo navegador; e os comandos
+//    de ping e de teste de porta ficam prontos para copiar.
+(function (root) {
+  const HOST_RE = /^[A-Za-z0-9._-]{1,253}$/;
+  const DEFAULT_PORT = { rdp: 3389, ssh: 22, vnc: 5900 };
+  const WEB_PORTS = { 80: 'http', 8080: 'http', 443: 'https', 8443: 'https' };
+
+  // Portas do servidor: as configuradas para monitorar, senão a porta da conexão
+  function portsOf(s) {
+    const list = String(s.ports || '').split(/[\s,;]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 65536);
+    const main = Number(s.port) || DEFAULT_PORT[s.type || 'rdp'] || 3389;
+    return [...new Set([main, ...list])].slice(0, 12);
+  }
+  function parsePorts(text) {
+    const parts = String(text || '').split(/[\s,;]+/).filter(Boolean);
+    const bad = parts.filter((p) => !/^\d{1,5}$/.test(p) || +p < 1 || +p > 65535);
+    return { ok: !bad.length, value: [...new Set(parts.filter((p) => !bad.includes(p)).map(Number))].join(', ') };
+  }
+
+  // Script PowerShell do teste (host e portas já validados: só letras, números, ponto, hífen e vírgula)
+  function testScript(host, ports) {
+    return [
+      `$Host.UI.RawUI.WindowTitle = 'StellMa - teste de ${host}'`,
+      `Write-Host ''; Write-Host 'Ping ${host}' -ForegroundColor Cyan`,
+      `ping -n 4 ${host}`,
+      `Write-Host ''; Write-Host 'Portas' -ForegroundColor Cyan`,
+      `foreach ($p in @(${ports.join(',')})) {`,
+      `  $c = New-Object Net.Sockets.TcpClient; $sw = [Diagnostics.Stopwatch]::StartNew()`,
+      `  try { $ok = $c.ConnectAsync('${host}', $p).Wait(3000) -and $c.Connected } catch { $ok = $false }`,
+      `  $ms = $sw.ElapsedMilliseconds; $c.Close()`,
+      `  if ($ok) { Write-Host ('  Porta {0}: ABERTA ({1} ms)' -f $p, $ms) -ForegroundColor Green } else { Write-Host ('  Porta {0}: FECHADA ou bloqueada' -f $p) -ForegroundColor Red }`,
+      `}`,
+      `Write-Host ''`,
+    ].join('\r\n');
+  }
+  const batFile = (host, ports) => `@echo off\r\nREM StellMa: teste de ${host}\r\ntitle StellMa - teste de ${host}\r\nset "STELLMA_SELF=%~f0"\r\n` +
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iex (([IO.File]::ReadAllText($env:STELLMA_SELF) -split ('#=P'+'S=#'), 2)[1])"\r\n` +
+    `pause\r\nexit /b\r\n#=PS=#\r\n${testScript(host, ports)}\r\n`;
+  const testUri = (host, ports) => `stellma:test?h=${host}&p=${ports.join(',')}`;
+  // .bat só de ping ou só de traceroute (ferramentas Ping e Traceroute)
+  const simpleBat = (only, host) => `@echo off\r\ntitle StellMa - ${only === 'trace' ? 'rota' : 'ping'} de ${host}\r\n` +
+    (only === 'trace' ? `tracert -d -h 30 ${host}` : `ping -n 4 ${host}`) + `\r\npause\r\n`;
+
+  // Comandos prontos para copiar, por sistema
+  function commands(platform, host, ports, only) {
+    const win = platform === 'win32';
+    if (only === 'trace') return [win ? `tracert -d ${host}` : `traceroute -n ${host}`];
+    const ping = win ? `ping -n 4 ${host}` : `ping -c 4 ${host}`;
+    const tcp = ports.map((p) => (win ? `Test-NetConnection ${host} -Port ${p}` : `nc -vz -w 3 ${host} ${p}`));
+    return only === 'ping' ? [ping] : only === 'ports' ? tcp : [ping, ...tcp];
+  }
+
+  // Portas web: o navegador consegue saber se responde (qualquer resposta = aberta)
+  async function probeWeb(host, port) {
+    const scheme = WEB_PORTS[port]; const t0 = performance.now();
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 5000);
+    try { await fetch(`${scheme}://${host}${[80, 443].includes(port) ? '' : ':' + port}/`, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return { open: true, ms: Math.round(performance.now() - t0) }; }
+    catch { return { open: false }; } finally { clearTimeout(timer); }
+  }
+
+  async function run(s, box, opts = {}) {
+    const api = window.stellma; const platform = api.platform;
+    const host = String(s.host || '').replace(/^\[|\]$/g, '');
+    if (!HOST_RE.test(host)) { box.textContent = 'Este endereço não pode ser testado aqui.'; return; }
+    const only = opts.only || '';
+    const ports = only === 'ping' || only === 'trace' ? [] : portsOf(s);
+    box.innerHTML = '';
+    const title = document.createElement('strong'); title.textContent = `${only === 'trace' ? 'Rota até' : only === 'ping' ? 'Ping de' : 'Teste de'} ${s.name && s.name !== host ? s.name + ' (' + host + ')' : host}`; box.appendChild(title);
+    const list = document.createElement('div'); list.className = 'check-list'; box.appendChild(list);
+    const line = (label, text, cls = '') => { const d = document.createElement('div'); d.className = 'check-row ' + cls; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('b'); b.textContent = text; d.append(a, b); list.appendChild(d); return b; };
+
+    const mobile = platform === 'ios' || platform === 'android';
+    const native = !only || only === 'ports' ? platform === 'win32' && api.mode === 'web' && api.winDirect && api.winDirect.canTest && api.winDirect.canTest() : false;
+    const webResults = [];
+    if (native) {
+      const a = document.createElement('a'); a.href = testUri(host, ports); a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      line((only === 'ports' ? 'Portas ' : 'Ping e portas ') + ports.join(', '), 'abrindo o teste numa janela do PowerShell…');
+    } else {
+      if (only === 'trace') line('Rota (traceroute)', mobile ? 'o celular não faz traceroute pelo navegador' : 'use o botão abaixo (o navegador não faz traceroute)');
+      else if (only !== 'ports') line('Ping', mobile ? 'o celular não faz ping pelo navegador' : 'use o botão abaixo (o navegador não faz ping)');
+      // Do site seguro (https) o navegador bloqueia http://: só testa as portas https
+      const secure = typeof location !== 'undefined' && location.protocol === 'https:';
+      for (const p of ports) {
+        const web = WEB_PORTS[p] && !(secure && WEB_PORTS[p] === 'http') && api.canFetch !== false;
+        const b = line(`Porta ${p}`, web ? 'testando…' : 'o navegador não testa esta porta');
+        if (web) webResults.push(probeWeb(host, p).then((r) => { b.textContent = r.open ? `responde (${r.ms} ms)` : 'não respondeu'; b.parentNode.classList.add(r.open ? 'ok' : 'bad'); return r.open; }));
+      }
+    }
+    if (webResults.length && s.id && root.stellmaStatus) Promise.all(webResults).then((rs) => root.stellmaStatus.record(s, rs.every(Boolean) ? 'online' : rs.some(Boolean) ? 'alert' : 'unknown', rs.every(Boolean) ? 'Servidor respondeu' : rs.some(Boolean) ? 'Alguma porta não respondeu' : ''));
+    const acts = document.createElement('div'); acts.className = 'actions'; acts.style.marginTop = '8px';
+    const add = (t, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = cls; b.onclick = fn; acts.appendChild(b); return b; };
+    if (platform === 'win32' && api.canDownload !== false && !native) {
+      if (only === 'ping' || only === 'trace') add(only === 'trace' ? 'Traçar rota (.bat)' : 'Pingar (.bat)', () => { api.download(`${only === 'trace' ? 'rota' : 'ping'}-${host}.bat`, simpleBat(only, host), 'application/x-bat'); }, 'primary');
+      else add(only === 'ports' ? 'Testar portas (.bat)' : 'Testar ping e portas (.bat)', () => { api.download(`teste-${host}.bat`, batFile(host, ports), 'application/x-bat'); }, 'primary');
+    }
+    const cmds = commands(platform, host, ports, only).join('\n');
+    add('Copiar comandos', () => (api.copy ? api.copy(cmds) : navigator.clipboard.writeText(cmds)));
+    box.appendChild(acts);
+    const hint = document.createElement('p'); hint.className = 'hint';
+    hint.textContent = native ? 'A janela mostra o ping de verdade e cada porta em verde (aberta) ou vermelho (fechada ou bloqueada).'
+      : only === 'trace' ? (platform === 'win32' ? 'O .bat mostra cada salto da rota até o destino.' : 'Cole o comando no Terminal para ver cada salto da rota.')
+      : only === 'ping' ? (platform === 'win32' ? 'O .bat faz o ping de verdade (ICMP).' : mobile ? 'Para o ping de verdade, use o comando num computador.' : 'Cole o comando no Terminal para o ping de verdade (ICMP).')
+      : platform === 'win32' ? 'O .bat faz o ping de verdade e testa cada porta. Com o "Conectar direto" ativado, o Testar abre o resultado direto, sem baixar nada.'
+      : 'O navegador só consegue testar portas web (443, 8443 e, fora do site seguro, 80 e 8080). Para ping e as outras portas, cole os comandos no Terminal.';
+    box.appendChild(hint);
+    return { ports, native };
+  }
+
+  const api = { portsOf, parsePorts, testScript, batFile, simpleBat, testUri, commands, run, HOST_RE };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaCheck = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+// Windows: Conectar abre o mstsc direto, sem baixar arquivo.
+// O Windows não tem link nativo para o mstsc (rdp:// só existe no iPhone, Mac e Android). Por isso o Stellma
+// registra UMA VEZ, só para o usuário (sem administrador, sem instalar app), o link "stellma:" que:
+//   1. recebe as configurações do .rdp no próprio link (stellma:rdp?d=<base64url>),
+//   2. aceita só as configurações de conexão conhecidas (lista abaixo) e um endereço válido,
+//   3. grava o .rdp em %LOCALAPPDATA%\StellMa\rdp e abre o mstsc com ele.
+// Senha: nunca vai aberta no link. Na ativação o navegador cria uma chave só deste PC (guardada no navegador e,
+// no Windows, protegida pela conta do usuário com DPAPI). No Conectar, a senha do cofre vai no link CRIPTOGRAFADA
+// com essa chave (AES-256 + HMAC), junto com o servidor e a hora: o script confere, grava no Gerenciador de
+// Credenciais do Windows (TERMSRV/servidor, como o "Lembrar-me") e o mstsc entra direto. Um link copiado do
+// histórico não serve depois de 2 minutos nem para outro servidor, e outro site não tem a chave.
+(function (root) {
+  const ALLOWED = ['full address', 'screen mode id', 'desktopwidth', 'desktopheight', 'smart sizing', 'dynamic resolution',
+    'use multimon', 'redirectclipboard', 'audiomode', 'redirectprinters', 'drivestoredirect', 'administrative session',
+    'gatewayhostname', 'gatewayusagemethod', 'gatewayprofileusagemethod', 'autoreconnection enabled',
+    'prompt for credentials', 'authentication level', 'session bpp', 'username'];
+
+  // Script que o link stellma: chama (recebe o link como parâmetro, nunca como código)
+  const OPEN_PS1 = [
+    'param([string]$Uri)',
+    "$ErrorActionPreference = 'Stop'",
+    '# Testar servidor: ping e portas numa janela do PowerShell (host e portas validados)',
+    "if ($Uri -match '^stellma:(//)?test/?\\?h=([A-Za-z0-9._-]{1,253})&p=([0-9]{1,5}(,[0-9]{1,5}){0,11})$') {",
+    "  $script = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__TEST__')).Replace('HOSTX', $Matches[2]).Replace('PORTSX', $Matches[3])",
+    "  Start-Process -FilePath \"$env:WINDIR\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -ArgumentList @('-NoExit', '-NoProfile', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))",
+    '  exit 0',
+    '}',
+    "if ($Uri -notmatch '^stellma:(//)?rdp/?\\?d=([A-Za-z0-9_-]{4,12000})(&s=([A-Za-z0-9_-]{60,2000}))?$') { exit 1 }",
+    '$secret = $Matches[4]',
+    "function FromB64Url([string]$x) { $x = $x.Replace('-', '+').Replace('_', '/'); while ($x.Length % 4) { $x += '=' }; [Convert]::FromBase64String($x) }",
+    '$text = [Text.Encoding]::UTF8.GetString((FromB64Url $Matches[2]))',
+    '$allowed = @(' + ALLOWED.map((k) => `'${k}'`).join(',') + ')',
+    '$out = New-Object System.Collections.Generic.List[string]',
+    '$addr = $null',
+    'foreach ($line in ($text -split "`r?`n")) {',
+    "  if ($line -notmatch '^([a-z ]+):([is]):([^\\x00-\\x1f]{0,260})$') { continue }",
+    '  $k = $Matches[1]; $t = $Matches[2]; $v = $Matches[3]',
+    '  if ($allowed -notcontains $k) { continue }',
+    "  if ($t -eq 'i' -and $v -notmatch '^\\d{1,5}$') { continue }",
+    "  if ($k -eq 'full address') { if ($v -notmatch '^[A-Za-z0-9._:\\-\\[\\]]{1,253}$') { exit 1 }; $addr = $v }",
+    "  if ($k -eq 'gatewayhostname' -and $v -notmatch '^[A-Za-z0-9._:\\-\\[\\]]{0,253}$') { continue }",
+    "  if ($k -eq 'username' -and $v -notmatch '^[A-Za-z0-9._\\-\\\\@]{0,128}$') { continue }",
+    "  if ($k -eq 'drivestoredirect' -and $v -notin @('', '*')) { continue }",
+    '  $out.Add("${k}:${t}:${v}")',
+    '}',
+    'if (-not $addr) { exit 1 }',
+    '$user = ($out | Where-Object { $_ -like "username:s:*" } | Select-Object -First 1)',
+    'if ($secret -and $user) {',
+    '  # Senha criptografada: confere a assinatura, abre com a chave deste PC e grava no Gerenciador de Credenciais',
+    '  Add-Type -AssemblyName System.Security',
+    "  $base = Join-Path $env:LOCALAPPDATA 'StellMa'",
+    "  $key = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes((Join-Path $base 'chave.bin')), $null, 'CurrentUser')",
+    '  $raw = FromB64Url $secret',
+    '  $iv = [byte[]]$raw[0..15]; $mac = [byte[]]$raw[($raw.Length - 32)..($raw.Length - 1)]; $ct = [byte[]]$raw[16..($raw.Length - 33)]',
+    '  $h = New-Object Security.Cryptography.HMACSHA256 (,[byte[]]$key[32..63])',
+    '  $calc = $h.ComputeHash([byte[]]($iv + $ct))',
+    '  $diff = 0; for ($i = 0; $i -lt 32; $i++) { $diff = $diff -bor ($calc[$i] -bxor $mac[$i]) }',
+    '  if ($diff -ne 0) { exit 2 }',
+    '  $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = [byte[]]$key[0..31]; $aes.IV = $iv',
+    "  $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'",
+    '  $j = [Text.Encoding]::UTF8.GetString($aes.CreateDecryptor().TransformFinalBlock($ct, 0, $ct.Length)) | ConvertFrom-Json',
+    '  $age = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - [int64]$j.t',
+    '  if ($j.h -ne $addr -or $age -gt 120000 -or $age -lt -60000) { exit 3 }',
+    "  $hostOnly = if ($addr.StartsWith('[')) { $addr.Substring(1, $addr.IndexOf(']') - 1) } elseif (($addr.ToCharArray() | Where-Object { $_ -eq ':' }).Count -eq 1) { $addr.Split(':')[0] } else { $addr }",
+    "  Add-Type -Path (Join-Path $base 'credencial.dll')",
+    "  [StellMaCred]::Save('TERMSRV/' + $hostOnly, $user.Substring(11), [string]$j.p)",
+    '}',
+    "$dir = Join-Path $env:LOCALAPPDATA 'StellMa\\rdp'",
+    'New-Item -ItemType Directory -Force -Path $dir | Out-Null',
+    "$file = Join-Path $dir (($addr -replace '[^A-Za-z0-9.-]', '_') + '.rdp')",
+    '[IO.File]::WriteAllText($file, (($out -join "`r`n") + "`r`n"), [Text.Encoding]::Unicode)',
+    'Start-Process -FilePath "$env:WINDIR\\System32\\mstsc.exe" -ArgumentList (\'"\' + $file + \'"\')',
+  ].join('\r\n');
+
+  // Script de ativação (roda uma vez): grava o script acima e registra o link stellma: só para este usuário
+  const SETUP_PS1 = [
+    "$ErrorActionPreference = 'Stop'",
+    "$d = Join-Path $env:LOCALAPPDATA 'StellMa'",
+    'New-Item -ItemType Directory -Force -Path $d | Out-Null',
+    "$ps1 = Join-Path $d 'abrir-rdp.ps1'",
+    "[IO.File]::WriteAllText($ps1, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__OPEN__')), (New-Object Text.UTF8Encoding $false))",
+    '# Chave deste PC (veio do navegador): guardada protegida pela conta do usuário (DPAPI)',
+    'Add-Type -AssemblyName System.Security',
+    "$kb = [Convert]::FromBase64String('__KEY__')",
+    "[IO.File]::WriteAllBytes((Join-Path $d 'chave.bin'), [Security.Cryptography.ProtectedData]::Protect($kb, $null, 'CurrentUser'))",
+    '# Gravar no Gerenciador de Credenciais sem a senha aparecer em linha de comando (CredWrite do Windows)',
+    "$dll = Join-Path $d 'credencial.dll'",
+    'if (Test-Path $dll) { Remove-Item $dll -Force -ErrorAction SilentlyContinue }',
+    "Add-Type -OutputAssembly $dll -OutputType Library -TypeDefinition @'",
+    'using System; using System.Runtime.InteropServices;',
+    'public static class StellMaCred {',
+    '  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]',
+    '  struct CREDENTIAL { public int Flags; public int Type; public string TargetName; public string Comment; public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten; public int CredentialBlobSize; public IntPtr CredentialBlob; public int Persist; public int AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName; }',
+    '  [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CredWrite(ref CREDENTIAL c, int flags);',
+    '  public static void Save(string target, string user, string pass) {',
+    '    byte[] b = System.Text.Encoding.Unicode.GetBytes(pass);',
+    '    CREDENTIAL c = new CREDENTIAL(); c.Type = 1; c.TargetName = target; c.UserName = user; c.Persist = 2;',
+    '    c.CredentialBlobSize = b.Length; c.CredentialBlob = Marshal.AllocHGlobal(b.Length); Marshal.Copy(b, 0, c.CredentialBlob, b.Length);',
+    '    try { if (!CredWrite(ref c, 0)) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }',
+    '    finally { for (int i = 0; i < b.Length; i++) Marshal.WriteByte(c.CredentialBlob, i, 0); Marshal.FreeHGlobal(c.CredentialBlob); Array.Clear(b, 0, b.Length); }',
+    '  }',
+    '}',
+    "'@",
+    "$k = 'HKCU:\\Software\\Classes\\stellma'",
+    'New-Item -Path "$k\\shell\\open\\command" -Force | Out-Null',
+    "Set-Item -Path $k -Value 'URL:StellMa'",
+    "New-ItemProperty -Path $k -Name 'URL Protocol' -Value '' -Force | Out-Null",
+    "$ps = Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
+    "Set-Item -Path \"$k\\shell\\open\\command\" -Value ('\"' + $ps + '\" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $ps1 + '\" \"%1\"')",
+    "Write-Host ''",
+    "Write-Host 'Pronto! O StellMa agora abre a Area de Trabalho Remota direto neste PC, com a senha salva, e o Testar mostra o ping e as portas.' -ForegroundColor Green",
+    "Write-Host 'Volte ao navegador e clique em Conectar. Na primeira vez o navegador pergunta se pode abrir o StellMa: marque Sempre permitir e clique em Abrir.'",
+  ].join('\r\n');
+
+  const REMOVE_PS1 = [
+    "Remove-Item -Path 'HKCU:\\Software\\Classes\\stellma' -Recurse -Force -ErrorAction SilentlyContinue",
+    "Remove-Item -Path (Join-Path $env:LOCALAPPDATA 'StellMa') -Recurse -Force -ErrorAction SilentlyContinue",
+    "Write-Host 'Desativado: o StellMa volta a baixar o arquivo .rdp.' -ForegroundColor Yellow",
+  ].join('\r\n');
+
+  const utf8b64 = (s) => (typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(s))) : Buffer.from(s, 'utf8').toString('base64'));
+  // .cmd que roda o PowerShell escrito depois da marca #=PS=# no próprio arquivo (sem limite de tamanho de linha)
+  // selfDelete: o arquivo de ativação leva a chave deste PC, então se apaga depois de rodar
+  const cmdFile = (title, ps, selfDelete) => `@echo off\r\nREM StellMa: ${title}\r\ntitle StellMa\r\nset "STELLMA_SELF=%~f0"\r\n` +
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iex (([IO.File]::ReadAllText($env:STELLMA_SELF) -split ('#=P'+'S=#'), 2)[1])"\r\n` +
+    `echo.\r\npause\r\n${selfDelete ? '(goto) 2>nul & del "%~f0"\r\n' : ''}exit /b\r\n#=PS=#\r\n${ps}\r\n`;
+
+  // keyB64: chave de 64 bytes (32 para AES + 32 para HMAC) criada pelo navegador na ativação
+  const setupCmd = (keyB64) => cmdFile('ativar Conectar direto (mstsc). So para este usuario, sem administrador.',
+    SETUP_PS1.replace('__OPEN__', utf8b64(OPEN_PS1.replace('__TEST__', utf8b64(root.StellmaCheck ? root.StellmaCheck.testScript('HOSTX', ['PORTSX']) : require('./server-check.js').testScript('HOSTX', ['PORTSX']))))).replace('__KEY__', keyB64), true);
+  const removeCmd = () => cmdFile('desativar Conectar direto', REMOVE_PS1);
+  const b64url = (s) => utf8b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const bytesB64url = (u8) => { let bin = ''; for (const x of u8) bin += String.fromCharCode(x); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const uri = (rdpText, secret) => 'stellma:rdp?d=' + b64url(rdpText) + (secret ? '&s=' + secret : '');
+  function newKey() { const k = new Uint8Array(64); crypto.getRandomValues(k); let bin = ''; for (const x of k) bin += String.fromCharCode(x); return btoa(bin); }
+  // Criptografa {p: senha, h: servidor, t: agora} com a chave deste PC: iv(16) + AES-CBC + HMAC-SHA256(iv+ct)
+  async function sealPassword(keyB64, password, address) {
+    const k = Uint8Array.from(atob(keyB64), (c) => c.charCodeAt(0));
+    const aesKey = await crypto.subtle.importKey('raw', k.slice(0, 32), 'AES-CBC', false, ['encrypt']);
+    const macKey = await crypto.subtle.importKey('raw', k.slice(32, 64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const iv = crypto.getRandomValues(new Uint8Array(16));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, aesKey, new TextEncoder().encode(JSON.stringify({ p: password, h: address, t: Date.now() }))));
+    const ivct = new Uint8Array(16 + ct.length); ivct.set(iv); ivct.set(ct, 16);
+    const mac = new Uint8Array(await crypto.subtle.sign('HMAC', macKey, ivct));
+    const all = new Uint8Array(ivct.length + 32); all.set(ivct); all.set(mac, ivct.length);
+    return bytesB64url(all);
+  }
+
+  const api = { ALLOWED, OPEN_PS1, SETUP_PS1, setupCmd, removeCmd, uri, newKey, sealPassword };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaWinDirect = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -584,6 +1176,30 @@ body.sheet-open { overflow: hidden; }
   };
 
   const LS = 'stellma.connections';
+  // Windows: Conectar direto no mstsc depois da ativação única neste PC (ver windows-direct.js)
+  const WD = 'stellma.winDirect';
+  const winDirect = {
+    available: platform === 'win32' && !embedded,
+    // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
+    // '3' = atual (senha + Testar); '2' = senha sem Testar; '1' = sem senha. As antigas pedem para ativar de novo.
+    // 'p' = arquivo de ativação baixado, esperando o usuário abrir (vira '3' quando ele confirma no Conectar)
+    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2', '3'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    ready: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    pending: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === 'p'; } catch { return false; } },
+    needsUpdate: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    canTest: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    key: () => { try { return ['2', '3', 'p'].includes(localStorage.getItem(WD)) ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
+    enable: () => {
+      const key = window.StellmaWinDirect.newKey();
+      download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(key), 'application/x-bat');
+      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, 'p'); } catch {}
+    },
+    // 'rdp' = neste PC o usuário preferiu baixar o .rdp (ex.: PC da empresa que bloqueia scripts)
+    useFile: () => { try { return localStorage.getItem(WD) === 'rdp'; } catch { return false; } },
+    setUseFile: () => { try { localStorage.setItem(WD, 'rdp'); localStorage.removeItem(WD + '.key'); } catch {} },
+    confirm: () => { try { if (localStorage.getItem(WD) === 'p') localStorage.setItem(WD, '3'); } catch {} },
+    disable: (quiet) => { if (!quiet) download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
+  };
   window.stellma = {
     mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
 
@@ -607,7 +1223,7 @@ body.sheet-open { overflow: hidden; }
       if (!USER_RE.test(user || '')) return fail('Usuário inválido');
       if (opts.gateway && !HOST_RE.test(opts.gateway)) return fail('Gateway inválido');
       if (!opts.resolution) opts = { ...opts, resolution: opts.fullscreen === false ? 'fit' : 'full' }; // formato antigo
-      const fileText = window.StellmaRdp.buildRdpFile(opts);
+      const fileText = window.StellmaRdp.buildRdpFile(platform === 'win32' ? { ...opts, promptCredentials: false } : opts);
       const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
@@ -640,6 +1256,14 @@ body.sheet-open { overflow: hidden; }
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
+      if (platform === 'win32' && winDirect.enabled()) {
+        // Ativado neste PC: abre o mstsc direto pelo link stellma: (o navegador só pergunta "Abrir?")
+        const key = winDirect.key();
+        const secret = opts.password && key ? await window.StellmaWinDirect.sealPassword(key, opts.password, host + (port ? ':' + port : '')) : '';
+        openUri(window.StellmaWinDirect.uri(fileText, secret));
+        return ok({ direct: true, withPassword: !!secret, hint: `${secret ? 'Entrando' : 'Abrindo a Área de Trabalho Remota'} → ${name || host}${secret ? ' com a senha salva' : ''}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
+          file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' } });
+      }
       download(file, fileText, 'application/x-rdp');
       if (platform === 'darwin') {
         // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
@@ -649,7 +1273,7 @@ body.sheet-open { overflow: hidden; }
       }
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
-        : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });
+        : `Baixado ${file}. Clique no arquivo baixado para conectar. Na primeira vez marque "Lembrar-me" na janela de senha do Windows: nas próximas, entra direto.` });
     },
 
     openSsh: async ({ host, port, user }) => {
@@ -658,6 +1282,12 @@ body.sheet-open { overflow: hidden; }
       const cmd = `ssh ${port ? '-p ' + port + ' ' : ''}${target}`;
       await copy(cmd);
       if (platform === 'darwin' || mobile) { const uri = `ssh://${target}${port ? ':' + port : ''}`; openUri(uri); return ok({ uri, uriLabel: 'Abrir no app de SSH', hint: mobile ? 'Abrindo no app de SSH (ex.: Termius). Comando também copiado.' : 'Abrindo no Terminal (comando também copiado).' }); }
+      if (platform === 'win32' && !embedded) {
+        // Windows 10/11 já trazem o cliente ssh: um .bat abre o Prompt de Comando já conectando
+        const bat = `@echo off\r\nREM Gerado pelo Stellma: SSH ${target}\r\ntitle SSH ${target}\r\n${cmd}\r\npause\r\n`;
+        return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal, ou baixe o .bat e dê dois cliques.`,
+          file: { name: `ssh-${target.replace(/[^A-Za-z0-9._-]+/g, '_')}.bat`, text: bat, type: 'application/x-bat', label: 'Abrir no Prompt (.bat)' } });
+      }
       return ok({ hint: `Comando copiado: ${cmd}. Cole no PowerShell/Terminal.` });
     },
 
@@ -698,6 +1328,7 @@ body.sheet-open { overflow: hidden; }
       return ok({ times });
     },
 
+    winDirect,
     listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
     saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
   };
@@ -794,43 +1425,88 @@ async function copyText(text) {
 }
 
 // ---------- navegação ----------
-function show(view) {
-  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+const TITLES = {
+  home: ['Home', 'Tudo o que você precisa, em um só lugar', 'home'],
+  conn: ['Servidores & Equipamentos', 'Grupos, servidores e credenciais', 'servers'],
+  infra: ['Ferramentas', 'Ferramentas de rede, sempre gratuitas', 'tools'],
+  term: ['Comandos', 'Comandos prontos para copiar', 'terminal'],
+  alerts: ['Alertas e histórico', 'O que mudou nos seus servidores', 'bell'],
+  tools: ['Configurações do sistema', 'Atalhos para as telas do sistema', 'settings'],
+  claude: ['Claude Code', 'Abrir ou instalar o Claude Code', 'claude'],
+};
+function show(view, focus) {
+  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view && (b.dataset.focus || '') === (focus || '')));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+  const t = TITLES[view] || TITLES.home;
+  $('#topTitle').textContent = focus === 'groups' ? 'Grupos / Empresas' : t[0]; $('#topSub').textContent = t[1];
+  const ico = $('#topIco'); ico.dataset.icon = focus === 'groups' ? 'groups' : t[2]; ico.innerHTML = ''; if (window.StellmaIcons) window.StellmaIcons.fill(ico.parentNode);
+  if (view === 'alerts' && window.stellmaStatus) window.stellmaStatus.renderAlerts();
+  if (focus === 'groups') setTimeout(() => { const t2 = $('#tree'); if (t2) t2.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 0);
+  else { $('main').scrollTop = 0; window.scrollTo(0, 0); }
 }
-$$('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
-$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto)));
+window.stellmaShow = show;
+$$('nav button[data-view]').forEach((b) => b.addEventListener('click', () => show(b.dataset.view, b.dataset.focus)));
+$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto, b.dataset.focus)));
+$('#bellBtn').addEventListener('click', () => show('alerts'));
+// Internet ligada/desligada no rodapé do menu
+function netState() { const on = navigator.onLine; $('#netDot').className = 'dot ' + (on ? 'ok' : 'bad'); $('#netState').textContent = on ? 'Conectado' : 'Sem internet'; }
+window.addEventListener('online', netState); window.addEventListener('offline', netState); netState();
+
+// Busca geral: servidor, IP ou ferramenta
+(function search() {
+  const input = $('#globalSearch'); const box = $('#searchResults');
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function results(q) {
+    const out = []; if (!q) return out;
+    const tools = (window.StellmaTools && window.StellmaTools.TOOLS) || [];
+    for (const [id, name, desc] of tools) if (norm(name + ' ' + desc).includes(q)) out.push({ kind: 'Ferramenta', label: name, sub: desc, go: () => window.stellmaTools.open(id) });
+    const data = window.stellmaConnections && window.stellmaConnections.data;
+    const filterTree = (v, focus) => { show('conn', focus); $('#treeSearch').value = v; $('#treeSearch').dispatchEvent(new Event('input')); };
+    if (data) for (const c of data.connections) if (norm([c.name, c.host].join(' ')).includes(q)) out.push({ kind: 'Servidor', label: c.name || c.host, sub: c.host, go: () => filterTree(c.host || c.name) });
+    if (data) for (const g of data.groups) if (norm(g.name).includes(q)) out.push({ kind: 'Grupo', label: g.name, sub: 'Grupo / empresa', go: () => filterTree(g.name, 'groups') });
+    return out.slice(0, 8);
+  }
+  function render() {
+    const r = results(norm(input.value.trim())); box.innerHTML = ''; box.hidden = !input.value.trim();
+    if (!r.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nada encontrado.'; box.appendChild(p); return; }
+    for (const it of r) {
+      const b = document.createElement('button'); b.type = 'button';
+      const k = document.createElement('small'); k.textContent = it.kind;
+      const l = document.createElement('strong'); l.textContent = it.label;
+      const sub = document.createElement('span'); sub.textContent = it.sub;
+      b.append(k, l, sub); b.onclick = () => { box.hidden = true; input.value = ''; it.go(); }; box.appendChild(b);
+    }
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const f = box.querySelector('button'); if (f) f.click(); }
+    if (e.key === 'Escape') { input.value = ''; box.hidden = true; }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.top-search')) box.hidden = true; });
+})();
 
 // ---------- início ----------
 async function loadInfo() {
   const r = await api.info(); if (r.ok) info = r;
-  $('#osBadge').textContent = `${info.platformName} · ${WEB ? 'versão web' : 'app desktop'}`;
+  $('#osBadge').textContent = `${WEB ? 'web' : 'desktop'} · ${info.platformName}`;
   const rows = [
-    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', info.hostname],
+    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', WEB ? '' : info.hostname],
     ['Usuário', info.user], ['Navegador', info.browser], ['Processador', info.cpus], ['Memória', info.memory], ['Tela', info.screen],
-    ['Conexão', [info.online, info.connection].filter(Boolean).join(' · ')], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
+    ['Conexão', info.online], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
     ['Ligado há', info.uptime], ['IPs', (info.ips || []).join('\n')],
   ];
   $('#sysGrid').innerHTML = '';
   for (const [k, v] of rows) {
     if (!v || !String(v).trim()) continue;
-    const d = document.createElement('div'); d.className = 'card stat';
+    const d = document.createElement('div'); d.className = 'stat';
     d.innerHTML = '<span></span><strong></strong>';
     d.children[0].textContent = k; d.children[1].textContent = v; $('#sysGrid').appendChild(d);
   }
-  if (WEB && api.canFetch) addPublicIp();
+  // IP público fica no painel (dashboard.js)
   if (WEB && !api.canDownload) $('#exportConns')?.remove();
   if (['win32', 'darwin'].includes(info.platform)) $('#cmdOs').value = info.platform;
-  buildTermButtons(); buildTools(); buildNetTools(); renderCmdLib(); renderInstall();
+  buildTermButtons(); buildTools(); renderCmdLib(); renderInstall();
 }
-async function addPublicIp() {
-  try {
-    const r = await api.publicIp(); if (!r.ok) return;
-    const d = document.createElement('div'); d.className = 'card stat';
-    d.innerHTML = '<span>IP público</span><strong></strong>'; d.children[1].textContent = r.ip; $('#sysGrid').appendChild(d);
-  } catch {}
-}
-
 $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
   const q = b.dataset.quick;
   if (q === 'terminal') return call(() => api.openTerminal({}));
@@ -863,7 +1539,26 @@ $('#rotateGo').onclick = finishRotate;
 $('#rotateAnyway').onclick = finishRotate;
 $('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
 
+// Windows: o Conectar faz a ativação sozinho quando falta (ou está desatualizada) e depois conecta.
+function needsActivation(c) { const wd = api.winDirect; return WEB && wd && wd.available && (c.type || 'rdp') === 'rdp' && !wd.ready() && !wd.useFile(); }
+function activateThenConnect(c, box) {
+  const wd = api.winDirect;
+  return new Promise((resolve) => {
+    const m = $('#activate');
+    const update = wd.needsUpdate();
+    if (!wd.pending()) wd.enable();
+    $('#activateTitle').textContent = update ? 'Atualizar este PC' : 'Primeira vez neste PC';
+    $('#activateMsg').textContent = `Para ${c.name || c.host} abrir direto${c.password ? ', já com a senha salva' : ''}, este PC precisa de um ajuste ${update ? 'novo' : 'único'}. O arquivo já foi baixado.`;
+    m.hidden = false;
+    const done = (r) => { m.hidden = true; $('#activateGo').onclick = $('#activateAgain').onclick = $('#activateCancel').onclick = $('#activateFile').onclick = null; resolve(r); };
+    $('#activateGo').onclick = () => { wd.confirm(); renderWinDirect(); done(openConnection(c, box)); };
+    $('#activateAgain').onclick = () => { wd.enable(); toast('Baixado de novo: abra o ativar-stellma.cmd'); };
+    $('#activateCancel').onclick = () => done({ ok: false, cancelled: true });
+    $('#activateFile').onclick = () => { wd.setUseFile(); done(openConnection(c, box)); };
+  });
+}
 async function connect(c, box = $('#connHint')) {
+  if (needsActivation(c)) return activateThenConnect(c, box);
   if (needsRotate(c)) {
     rotatePending = { c, box, fired: false };
     $('#rotateName').textContent = c.name || c.host; $('#rotate').hidden = false; updateRotate();
@@ -874,8 +1569,15 @@ async function connect(c, box = $('#connHint')) {
 async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
+  if (r?.ok && window.stellmaDashboard) window.stellmaDashboard.noteRecent(c);
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
+  if (r.file && api.canDownload) {
+    const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+    const f = document.createElement('button'); f.type = 'button'; f.className = 'primary save-file'; f.textContent = r.file.label || 'Baixar';
+    f.onclick = () => { api.download(r.file.name, r.file.text, r.file.type); toast('Baixado. Dê dois cliques no arquivo para abrir.'); };
+    wrap.appendChild(f); box.appendChild(wrap);
+  }
   if (r.viaShortcut || r.shortcutInstall) { shortcutActions(c, box, r); return r; }
   if (r.fileMode || r.savedInApp) { appSaveActions(c, box, r); return r; }
   if (r.uri) {
@@ -997,40 +1699,6 @@ if (!WEB) {
   $('#stopRun').addEventListener('click', () => currentRun && api.kill(currentRun));
 }
 
-// ---------- rede ----------
-function buildNetTools() {
-  if (WEB && !api.canFetch) {
-    $('#netForm').remove();
-    $('#netOutput').outerHTML = '<p class="hint">Aqui no link os testes de rede ficam bloqueados pelo navegador. Use a aba <b>Comandos</b> (ping, DNS, teste de porta) ou abra o arquivo <code>stellma-web.html</code> no computador.</p>';
-    return;
-  }
-  const opts = WEB
-    ? [['dns', 'DNS (registros A)'], ['dns6', 'DNS (registros AAAA)'], ['mx', 'DNS (e-mail / MX)'], ['httpping', 'Latência HTTPS (4x)'], ['publicip', 'Meu IP público']]
-    : [['ping', 'Ping'], ['trace', 'Traceroute'], ['dns', 'DNS (nslookup)'], ['port', 'Testar porta (host:porta)'], ['ipconfig', 'Meus IPs / interfaces'], ['ports', 'Portas abertas nesta máquina']];
-  $('#netTool').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-}
-$('#netForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const tool = $('#netTool').value; const host = $('#netHost').value.trim(); const out = $('#netOutput');
-  if (!WEB) { const r = await call(() => api.netCommand(tool, host)); if (r?.ok) runInto(r.command, out); return; }
-  out.textContent = 'Rodando…\n';
-  try {
-    if (tool === 'publicip') { const r = await api.publicIp(); out.textContent = `IP público: ${r.ip}\n`; return; }
-    if (!host) { out.textContent = 'Informe um host.'; return; }
-    if (tool === 'httpping') {
-      const r = await api.httpPing(host); if (!r.ok) throw new Error(r.error);
-      const valid = r.times.filter((t) => t !== null);
-      out.textContent = r.times.map((t, i) => `#${i + 1}  ${t === null ? 'sem resposta' : t + ' ms'}`).join('\n') +
-        (valid.length ? `\n\nmédia ${Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)} ms` : '') +
-        '\n\n(Medido pelo navegador via HTTPS. Para ICMP/ping real, use a aba Comandos.)';
-      return;
-    }
-    const type = { dns: 'A', dns6: 'AAAA', mx: 'MX' }[tool];
-    const r = await api.dns(host, type); if (!r.ok) throw new Error(r.error);
-    out.textContent = r.answers.length ? r.answers.join('\n') : 'Nenhum registro encontrado.';
-  } catch (err) { out.textContent = 'Erro: ' + err.message; }
-});
-
 // ---------- configurações do sistema ----------
 const TOOL_LABELS = {
   taskmgr: 'Gerenciador de tarefas', explorer: 'Arquivos', control: 'Painel de Controle', settings: 'Configurações',
@@ -1066,7 +1734,112 @@ if (!WEB) {
   $('#openClaude').addEventListener('click', () => call(() => api.openClaude({ cwd: $('#claudeDir').value.trim() || undefined }), 'Abrindo Claude Code…'));
 }
 
+// ---------- Windows: Conectar direto no mstsc (ativação única neste PC) ----------
+function renderWinDirect() {
+  // Só informa: a ativação é feita pelo próprio Conectar quando precisa
+  const box = $('#winDirect'); const wd = api.winDirect;
+  if (!box || !WEB || !wd || !wd.available) return;
+  box.hidden = !wd.ready() && !wd.useFile();
+  const acts = $('#winDirectActions'); acts.innerHTML = '';
+  $('#winDirectMsg').textContent = wd.useFile() ? 'Neste PC o Conectar baixa o arquivo .rdp.' : 'Conectar direto ativo neste PC: abre a Área de Trabalho Remota e entra com a senha salva.';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = wd.useFile() ? 'Voltar a abrir direto' : 'Desativar';
+  if (wd.useFile()) { b.onclick = () => { wd.disable(true); renderWinDirect(); }; acts.appendChild(b); return; }
+  b.onclick = () => { wd.disable(); renderWinDirect(); const h = $('#winDirectHelp'); h.hidden = false; h.textContent = 'Abra o arquivo desativar-stellma.cmd que baixou (dois cliques).'; box.hidden = false; };
+  acts.appendChild(b);
+}
+renderWinDirect();
+
 loadInfo();
+
+</script>
+  <script>
+// Status dos servidores (ONLINE, com alerta, OFFLINE, não verificado) e alertas, no layout INFRA.
+// Sem agente na rede, o status é o do último teste feito neste aparelho (botão Testar).
+// Estados técnicos: online, alert, offline, unknown (não verificado ou rede/VPN indisponível).
+(function () {
+  const ST = 'stellma.status'; const AL = 'stellma.alerts';
+  const $ = (s) => document.querySelector(s);
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const LABEL = { online: 'Online', alert: 'Com alerta', offline: 'Offline', unknown: 'Não verificado' };
+  const COLORS = { online: '#22C55E', alert: '#FACC15', offline: '#EF4444', unknown: '#3B4F6E' };
+  const label = (s) => LABEL[s] || LABEL.unknown;
+  const servers = () => { const d = window.stellmaConnections && window.stellmaConnections.data; return d ? d.connections : []; };
+  const of = (id) => (id ? load(ST, {})[id] || null : null);
+
+  function record(s, state, msg = '') {
+    if (!s || !s.id || !LABEL[state]) return;
+    const all = load(ST, {}); const prev = all[s.id];
+    all[s.id] = { state, at: Date.now(), msg }; save(ST, all);
+    // Alerta quando o estado muda (e na primeira vez que fica com alerta ou offline)
+    if ((prev && prev.state !== state && state !== 'unknown') || (!prev && (state === 'alert' || state === 'offline'))) {
+      const a = load(AL, []); a.unshift({ at: Date.now(), id: s.id, name: s.name || s.host, host: s.host, state, msg: msg || (state === 'online' ? 'Servidor voltou a responder' : state === 'offline' ? 'Servidor não está respondendo' : 'Alguma porta não respondeu') });
+      save(AL, a.slice(0, 100));
+    }
+    render();
+    if (window.stellmaConnections && window.stellmaConnections.rerender) window.stellmaConnections.rerender();
+  }
+
+  function counts() {
+    const all = load(ST, {}); const c = { online: 0, alert: 0, offline: 0, unknown: 0 };
+    for (const s of servers()) c[(all[s.id] && all[s.id].state) || 'unknown']++;
+    return c;
+  }
+  function donut(c) {
+    const svg = $('#donut'); if (!svg) return;
+    const total = c.online + c.alert + c.offline + c.unknown; let off = 25; let html = '<circle cx="21" cy="21" r="15.9155" fill="none" stroke="#1E3A5F" stroke-width="5"/>';
+    for (const k of ['online', 'alert', 'offline', 'unknown']) {
+      if (!c[k] || !total) continue; const pct = c[k] / total * 100;
+      html += `<circle cx="21" cy="21" r="15.9155" fill="none" stroke="${COLORS[k]}" stroke-width="5" stroke-dasharray="${pct} ${100 - pct}" stroke-dashoffset="${off}"/>`;
+      off -= pct;
+    }
+    svg.innerHTML = html;
+  }
+  function alertsTable(box, limit) {
+    if (!box) return; box.innerHTML = '';
+    const list = load(AL, []).slice(0, limit);
+    if (!list.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nenhum alerta. Eles aparecem quando um teste mostra um servidor ou porta fora do ar, ou de volta.'; box.appendChild(p); return; }
+    const head = document.createElement('div'); head.className = 'al-row al-head';
+    for (const h of ['Data/Hora', 'Equipamento', 'Tipo', 'Mensagem']) { const s = document.createElement('span'); s.textContent = h; head.appendChild(s); }
+    box.appendChild(head);
+    for (const a of list) {
+      const r = document.createElement('div'); r.className = 'al-row';
+      const cells = [new Date(a.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), a.name, label(a.state), a.msg];
+      cells.forEach((t, i) => { const s = document.createElement('span'); if (i === 2) { const d = document.createElement('i'); d.className = 'dot ' + a.state; s.append(d, ' ' + t); } else s.textContent = t; r.appendChild(s); });
+      box.appendChild(r);
+    }
+  }
+  function render() {
+    const c = counts(); const total = c.online + c.alert + c.offline + c.unknown;
+    const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+    set('#kpiOnline', c.online); set('#kpiAlert', c.alert); set('#kpiOffline', c.offline); set('#donutTotal', total);
+    donut(c);
+    const leg = $('#statusLegend');
+    if (leg) {
+      leg.innerHTML = '';
+      for (const k of ['online', 'alert', 'offline', 'unknown']) {
+        const r = document.createElement('div'); r.className = 'leg-row';
+        const n = document.createElement('span'); const d = document.createElement('i'); d.className = 'dot ' + k; n.append(d, ' ' + label(k));
+        const q = document.createElement('b'); q.textContent = c[k];
+        const p = document.createElement('small'); p.textContent = total ? Math.round(c[k] / total * 100) + '%' : '0%';
+        r.append(n, q, p); leg.appendChild(r);
+      }
+    }
+    set('#statusNote', total ? (c.unknown === total ? 'Use Testar em cada servidor para ver o status.' : 'Status do último teste feito neste aparelho.') : 'Cadastre seus servidores em Servidores & Equipamentos.');
+    const unread = load(AL, []).filter((a) => a.at > Number(localStorage.getItem('stellma.alertsSeen') || 0)).length;
+    const bc = $('#bellCount'); if (bc) { bc.hidden = !unread; bc.textContent = unread > 9 ? '9+' : unread; }
+    alertsTable($('#alertsHome'), 3);
+  }
+  function renderAlerts() {
+    alertsTable($('#alertsAll'), 100);
+    try { localStorage.setItem('stellma.alertsSeen', String(Date.now())); } catch {}
+    render();
+    if (window.stellmaDashboard && window.stellmaDashboard.renderHistory) window.stellmaDashboard.renderHistory();
+  }
+  const clear = $('#clearAlerts'); if (clear) clear.onclick = () => { save(AL, []); renderAlerts(); };
+  window.stellmaStatus = { record, of, label, counts, render, renderAlerts };
+  setTimeout(render, 0);
+})();
 
 </script>
   <script>
@@ -1209,8 +1982,15 @@ loadInfo();
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
   // ---------- conectar ----------
+  // Windows com o Conectar direto ativado: a senha do cofre vai criptografada para o Windows e o mstsc entra direto
+  const winDirectPassword = (s) => api.mode === 'web' && api.winDirect && api.winDirect.available && (s.type || 'rdp') === 'rdp';
+  function connectWithPassword(s, cred, box) {
+    const go = () => connect({ ...s, user: fullUser(cred), password: plain.get(cred.id) }, box);
+    return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
+  }
   async function connectServer(s) {
     const cred = effectiveCred(s);
+    if (cred && cred.secret && winDirectPassword(s)) return connectWithPassword(s, cred, $('#listHint'));
     const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached); // copia no mesmo toque, antes de abrir o app
     const box = $('#listHint');
@@ -1242,7 +2022,7 @@ loadInfo();
     s = s || migrateConn({ groupId: groupId || '', credentialId: groupId ? '' : 'none', type: 'rdp' });
     sf.reset(); sf.id.value = isNew ? '' : s.id;
     sf.groupId.innerHTML = `<option value="">Sem grupo</option>` + opts(groupOptions(), s.groupId);
-    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway']) sf[k].value = s[k] ?? '';
+    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway', 'ports']) sf[k].value = s[k] ?? '';
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) sf[k].checked = !!s[k];
     fillServerCreds(s.credentialId);
     $('#serverTitle').textContent = isNew ? (s.groupId ? `Novo servidor em ${groupPath(s.groupId)}` : 'Novo servidor') : (s.name || s.host);
@@ -1261,7 +2041,8 @@ loadInfo();
   const HOST_RE = /^[A-Za-z0-9._\-\[\]:]{1,253}$/;
   function readServer() {
     const s = { id: sf.id.value || uid() };
-    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway']) s[k] = (sf[k].value || '').trim();
+    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway', 'ports']) s[k] = (sf[k].value || '').trim();
+    if (window.StellmaCheck) s.ports = window.StellmaCheck.parsePorts(s.ports).value;
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) s[k] = sf[k].checked;
     if (s.credentialId === '__new') s.credentialId = s.groupId ? '' : 'none';
     if (s.credentialId !== 'manual') s.user = '';
@@ -1286,7 +2067,13 @@ loadInfo();
   });
   $('#connectFromForm').onclick = async () => {
     const s = readServer(); if (!validServer(s)) return;
-    const cred = effectiveCred(s); const cached = cred && cred.secret && plain.get(cred.id);
+    const cred = effectiveCred(s);
+    if (cred && cred.secret && winDirectPassword(s)) {
+      const r = await connectWithPassword(s, cred, $('#connHint'));
+      if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }
+      return;
+    }
+    const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached);
     const r = await connect({ ...s, user: fullUser(cred) }, $('#connHint')); // abre no mesmo toque
     if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); if (cached) toast('Salvo. Senha copiada: cole quando o app pedir.'); }
@@ -1370,7 +2157,9 @@ loadInfo();
     const row = el('div', 'node server'); row.setAttribute('role', 'treeitem'); row.dataset.id = s.id;
     row.style.setProperty('--depth', depth);
     const main = el('div', 'node-main');
-    main.append(el('span', 'pill', (s.type || 'rdp').toUpperCase()));
+    const st = window.stellmaStatus ? window.stellmaStatus.of(s.id) : null;
+    const dot = el('span', 'dot ' + (st ? st.state : 'unknown')); dot.title = st ? window.stellmaStatus.label(st.state) + ' · ' + new Date(st.at).toLocaleString('pt-BR') : 'Não verificado';
+    main.append(dot, el('span', 'pill', (s.type || 'rdp').toUpperCase()));
     const meta = el('div', 'meta');
     meta.append(el('strong', '', s.name || s.host));
     meta.append(el('small', '', `${s.host}${s.port ? ':' + s.port : ''}`));
@@ -1380,6 +2169,7 @@ loadInfo();
     main.onclick = () => openServer(s);
     const acts = el('div', 'node-actions');
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
+    if (window.StellmaCheck) acts.append(btn('Testar', () => { const box = $('#listHint'); window.StellmaCheck.run(s, box); box.scrollIntoView({ block: 'nearest' }); }, '', 'Ping e portas do servidor'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
     acts.append(btn('Editar', () => openServer(s)));
     acts.append(btn('Duplicar', () => duplicateServer(s)));
@@ -1432,6 +2222,8 @@ loadInfo();
     if (loose.length) { tree.append(el('div', 'loose-title', 'Sem grupo')); loose.forEach((s) => tree.append(serverRow(s, 0))); }
     if (!tree.children.length) tree.append(el('p', 'muted', q ? 'Nada encontrado.' : 'Nenhum grupo ainda. Toque em "+ Novo grupo" (ex.: Grupo GTO) e depois no + do grupo para adicionar servidores.'));
     renderCreds();
+    if (window.stellmaDashboard) window.stellmaDashboard.renderRecent();
+    if (window.stellmaStatus) window.stellmaStatus.render();
   }
   $('#treeSearch').addEventListener('input', render);
   function renderCreds() {
@@ -1484,9 +2276,457 @@ loadInfo();
     e.target.value = '';
   });
 
-  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load };
+  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load, connect: (s) => connectServer(s), rerender: () => render() };
   load();
 })();
+
+</script>
+  <script>
+// Painel inicial: internet agora, latência (equivalente ao ping), medidor de velocidade e conexões recentes.
+// Igual em todas as versões (Windows, Mac, iPhone, Android, web). Tudo pelo navegador:
+//  - o navegador não faz ping ICMP; a latência é o tempo de ida e volta de uma requisição HTTPS pequena,
+//    com a conexão já aberta (é o número que mais se aproxima do ping).
+//  - velocidade: baixa e envia dados de teste do Cloudflare (speed.cloudflare.com), como o speed.cloudflare.com faz.
+(function () {
+  const api = window.stellma;
+  const $ = (s) => document.querySelector(s);
+  const box = $('#dash'); if (!box) return;
+  const now = () => performance.now();
+  const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+  const jitter = (a) => (a.length > 1 ? a.slice(1).reduce((t, v, i) => t + Math.abs(v - a[i]), 0) / (a.length - 1) : 0);
+  const fmtMs = (v) => (v == null ? '—' : `${Math.round(v)} ms`);
+  const fmtMbps = (v) => (v == null ? '—' : v >= 100 ? `${Math.round(v)} Mbps` : `${v.toFixed(1)} Mbps`);
+  const CF = 'https://speed.cloudflare.com';
+  const canFetch = api.canFetch !== false;
+
+  // ---------- Internet agora ----------
+  function renderOnline() {
+    const on = navigator.onLine;
+    $('#dashOnline').textContent = on ? 'Online' : 'Sem internet';
+    $('#dashOnline').className = 'dash-big ' + (on ? 'ok' : 'bad');
+  }
+  async function loadMeta() {
+    try {
+      const r = await fetch(`${CF}/meta`, { cache: 'no-store' }); const m = await r.json();
+      $('#dashIp').textContent = m.clientIp || '—';
+      $('#dashIsp').textContent = [m.asOrganization, [m.city, m.region, m.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+    } catch {
+      try { const r = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' }); $('#dashIp').textContent = (await r.json()).ip; } catch { $('#dashIp').textContent = 'não consegui consultar'; }
+    }
+  }
+
+  // ---------- Latência (equivalente ao ping) ----------
+  const TARGETS = [
+    ['Cloudflare', `${CF}/__down?bytes=0`, true],
+    ['Google', 'https://www.google.com/generate_204', false],
+    ['Microsoft', 'https://www.microsoft.com/favicon.ico', false],
+  ];
+  async function rtt(url, cors) {
+    const t0 = now();
+    await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Math.random(), { mode: cors ? 'cors' : 'no-cors', cache: 'no-store' });
+    return now() - t0;
+  }
+  async function pingTarget(url, cors, n = 5) {
+    try { await rtt(url, cors); } catch { return null; } // 1ª: abre a conexão (DNS + TLS), não conta
+    const times = [];
+    for (let i = 0; i < n; i++) { try { times.push(await rtt(url, cors)); } catch {} }
+    return times.length ? { ms: median(times), jitter: jitter(times), loss: n - times.length } : null;
+  }
+  let pinging = false;
+  async function runPing() {
+    if (pinging || !navigator.onLine) return; pinging = true;
+    const list = $('#dashPing');
+    for (const [name, url, cors] of TARGETS) {
+      const row = list.querySelector(`[data-target="${name}"] strong`);
+      const r = await pingTarget(url, cors);
+      row.textContent = r ? `${fmtMs(r.ms)}${r.jitter >= 1 ? ` ± ${Math.round(r.jitter)}` : ''}` : 'sem resposta';
+      row.className = !r ? 'bad' : r.ms < 60 ? 'ok' : r.ms < 150 ? 'warn' : 'bad';
+    }
+    $('#dashPingWhen').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    pinging = false;
+  }
+
+  // ---------- Medidor de velocidade ----------
+  async function download(bytes, onProgress) {
+    const t0 = now();
+    const r = await fetch(`${CF}/__down?bytes=${bytes}&_=${Math.random()}`, { cache: 'no-store' });
+    if (!r.ok || !r.body) throw new Error('download ' + r.status);
+    const rd = r.body.getReader(); let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; onProgress && onProgress(got * 8 / ((now() - t0) / 1000) / 1e6); }
+    return { bytes: got, sec: (now() - t0) / 1000 };
+  }
+  async function upload(bytes) {
+    const body = new Uint8Array(bytes); // zeros: o Cloudflare só conta os bytes
+    const t0 = now();
+    const r = await fetch(`${CF}/__up?_=${Math.random()}`, { method: 'POST', body, cache: 'no-store' });
+    if (!r.ok) throw new Error('upload ' + r.status);
+    await r.text();
+    return { bytes, sec: (now() - t0) / 1000 };
+  }
+  // Aumenta o tamanho até cada medida levar ~1,5 s (ou chegar no limite), e fica com a melhor das maiores
+  async function measure(kind, onProgress) {
+    const sizes = kind === 'down' ? [1e5, 1e6, 1e7, 2.5e7, 5e7] : [1e5, 1e6, 5e6, 1e7, 2.5e7];
+    const results = [];
+    for (const s of sizes) {
+      const r = kind === 'down' ? await download(s, onProgress) : await upload(s);
+      const mbps = r.bytes * 8 / r.sec / 1e6; results.push(mbps); onProgress && onProgress(mbps);
+      if (r.sec > 1.5) break;
+    }
+    return Math.max(...results.slice(-2));
+  }
+  const HIST = 'stellma.speedHistory';
+  const history = () => { try { return JSON.parse(localStorage.getItem(HIST) || '[]'); } catch { return []; } };
+  function renderHistory() {
+    const h = history();
+    for (const [sel, n] of [['#dashHist', 5], ['#speedHistAll', 20]]) {
+      const el = $(sel); if (!el) continue; el.innerHTML = '';
+      if (!h.length) { el.textContent = 'Nenhuma medição ainda.'; continue; }
+      for (const r of h.slice(0, n)) {
+        const d = document.createElement('div'); d.className = 'dash-hist-row';
+        d.textContent = `${new Date(r.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}  ·  ↓ ${fmtMbps(r.down)}  ↑ ${fmtMbps(r.up)}  ·  ${fmtMs(r.ping)}${r.jitter != null ? ' ± ' + Math.round(r.jitter) : ''}`;
+        el.appendChild(d);
+      }
+    }
+  }
+  let testing = false;
+  async function runSpeed() {
+    if (testing) return; testing = true;
+    const btn = $('#dashSpeedBtn'); btn.disabled = true; btn.textContent = 'Medindo…';
+    const st = $('#dashSpeedStatus'); const big = (id, v) => ($(id).textContent = v);
+    big('#dashDown', '—'); big('#dashUp', '—'); big('#dashLat', '—');
+    const res = { at: Date.now() };
+    try {
+      st.textContent = 'Medindo a latência…';
+      const p = await pingTarget(`${CF}/__down?bytes=0`, true, 10);
+      if (!p) throw new Error('sem resposta do servidor de teste');
+      res.ping = p.ms; res.jitter = p.jitter; big('#dashLat', `${fmtMs(p.ms)} · variação ${Math.round(p.jitter)} ms`);
+      st.textContent = 'Medindo o download…';
+      res.down = await measure('down', (m) => big('#dashDown', fmtMbps(m))); big('#dashDown', fmtMbps(res.down));
+      st.textContent = 'Medindo o upload…';
+      res.up = await measure('up', (m) => big('#dashUp', fmtMbps(m))); big('#dashUp', fmtMbps(res.up));
+      st.textContent = 'Pronto. Medido com o servidor do Cloudflare mais perto de você.';
+      const h = history(); h.unshift(res); try { localStorage.setItem(HIST, JSON.stringify(h.slice(0, 20))); } catch {}
+      renderHistory();
+    } catch (e) { st.textContent = 'Não consegui medir: ' + e.message + '. Verifique a internet e tente de novo.'; }
+    btn.disabled = false; btn.textContent = 'Medir de novo'; testing = false;
+  }
+
+  // ---------- Conexões recentes ----------
+  const REC = 'stellma.recent';
+  function recentList() { try { return JSON.parse(localStorage.getItem(REC) || '[]'); } catch { return []; } }
+  function noteRecent(c) {
+    if (!c || !c.host) return;
+    const key = c.id || `${c.type}:${c.host}:${c.port || ''}`;
+    const l = recentList().filter((x) => x.key !== key);
+    l.unshift({ key, id: c.id || '', name: c.name || c.host, host: c.host, port: c.port || '', type: c.type || 'rdp', at: Date.now() });
+    try { localStorage.setItem(REC, JSON.stringify(l.slice(0, 8))); } catch {}
+    renderRecent();
+  }
+  function renderRecent() {
+    const el = $('#dashRecent'); if (!el) return; el.innerHTML = '';
+    const data = window.stellmaConnections && window.stellmaConnections.data;
+    const l = recentList().filter((r) => !r.id || !data || data.connections.some((c) => c.id === r.id)).slice(0, 6);
+    if (!l.length) { el.innerHTML = '<p class="muted">Os servidores que você conectar aparecem aqui.</p>'; return; }
+    for (const r of l) {
+      const row = document.createElement('div'); row.className = 'card conn dash-recent';
+      const pill = document.createElement('span'); pill.className = 'pill'; pill.textContent = r.type.toUpperCase();
+      const meta = document.createElement('div'); meta.className = 'meta';
+      const n = document.createElement('strong'); n.textContent = r.name;
+      const s = document.createElement('small'); s.textContent = `${r.host}${r.port ? ':' + r.port : ''}`;
+      meta.append(n, s);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'primary'; b.textContent = 'Conectar';
+      b.onclick = () => {
+        const srv = data && r.id && data.connections.find((c) => c.id === r.id);
+        if (srv && window.stellmaConnections.connect) return window.stellmaConnections.connect(srv);
+        document.querySelector('[data-view="conn"]').click();
+      };
+      row.append(pill, meta, b); el.appendChild(row);
+    }
+  }
+
+  // ---------- montar ----------
+  window.stellmaDashboard = { noteRecent, renderRecent, renderHistory, runPing, runSpeed };
+  renderOnline(); renderHistory(); setTimeout(renderRecent, 0);
+  window.addEventListener('online', () => { renderOnline(); runPing(); });
+  window.addEventListener('offline', renderOnline);
+  if (!canFetch) {
+    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do StellMa direto no navegador para ver latência e velocidade.</p>';
+    return;
+  }
+  $('#dashSpeedBtn').onclick = runSpeed;
+  $('#dashPingBtn').onclick = runPing;
+  loadMeta(); runPing();
+  // Atualiza a latência a cada 30 s enquanto o Início estiver na tela
+  setInterval(() => { if (!document.hidden && $('#view-home').classList.contains('active')) runPing(); }, 30000);
+})();
+
+</script>
+  <script>
+// Ferramentas (layout INFRA): as 10 ferramentas da Home, cada uma com tela própria.
+// Tudo pelo navegador. O que o navegador não consegue (ping ICMP, porta TCP, traceroute) vai pelo teste do
+// "Conectar direto" no Windows, por um .bat ou por comandos prontos para copiar (server-check.js).
+(function (root) {
+  // ---------- IPMASK: calculadora IP / sub-rede (também usada nos testes em Node) ----------
+  const IP_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+  const toInt = (ip) => ip.split('.').reduce((n, o) => (n * 256) + Number(o), 0) >>> 0;
+  const toIp = (n) => [24, 16, 8, 0].map((s) => (n >>> s) & 255).join('.');
+  const maskOf = (cidr) => (cidr === 0 ? 0 : (0xFFFFFFFF << (32 - cidr)) >>> 0);
+  function cidrOfMask(mask) {
+    if (!IP_RE.test(mask)) return null;
+    const n = toInt(mask); const c = 32 - Math.log2(((~n) >>> 0) + 1);
+    return Number.isInteger(c) && maskOf(c) === n ? c : null;
+  }
+  // Aceita "192.168.1.10/24", "192.168.1.10 255.255.255.0" ou ip + máscara/CIDR separados
+  function ipmask(input, maskInput) {
+    let [ip, m] = String(input || '').trim().split(/\s*\/\s*|\s+/);
+    if (maskInput != null && String(maskInput).trim() !== '') m = String(maskInput).trim().replace(/^\//, '');
+    if (!ip || !IP_RE.test(ip)) return { ok: false, error: 'IP inválido. Exemplo: 192.168.1.10/24' };
+    if (m == null || m === '') m = '24';
+    let cidr = /^\d{1,2}$/.test(m) ? Number(m) : cidrOfMask(m);
+    if (cidr == null || cidr < 0 || cidr > 32) return { ok: false, error: 'Máscara inválida. Use de /0 a /32 ou uma máscara como 255.255.255.0' };
+    const n = toInt(ip); const mask = maskOf(cidr); const net = (n & mask) >>> 0; const bc = (net | (~mask >>> 0)) >>> 0;
+    const total = 2 ** (32 - cidr);
+    const usable = cidr === 32 ? 1 : cidr === 31 ? 2 : total - 2;
+    const first = cidr >= 31 ? net : net + 1; const last = cidr >= 31 ? bc : bc - 1;
+    const o1 = n >>> 24;
+    const klass = o1 < 128 ? 'A' : o1 < 192 ? 'B' : o1 < 224 ? 'C' : o1 < 240 ? 'D (multicast)' : 'E (reservado)';
+    const priv = (n >>> 24) === 10 || (n >>> 20) === (172 << 4 | 1) || (n >>> 16) === (192 << 8 | 168);
+    const kind = priv ? 'Privado (rede interna)' : o1 === 127 ? 'Loopback' : (n >>> 16) === (169 << 8 | 254) ? 'Link-local (APIPA)' : (n >>> 22) === (100 << 2 | 1) ? 'CGNAT (100.64.0.0/10)' : 'Público';
+    return {
+      ok: true, ip, cidr, mask: toIp(mask), wildcard: toIp(~mask >>> 0), network: toIp(net), broadcast: toIp(bc),
+      first: toIp(first), last: toIp(last), usable, total, klass, kind,
+    };
+  }
+
+  // ---------- telas das ferramentas ----------
+  const TOOLS = [
+    ['ip', 'MEU IP', 'IP Público e Local', 'globe'],
+    ['speed', 'TESTE DE VELOCIDADE', 'Download / Upload', 'gauge'],
+    ['cmd', 'CMD', 'Linha de Comando', 'terminal'],
+    ['tcp', 'TELNET', 'Teste de Conexão', 'plug'],
+    ['ping', 'PING', 'Testar Conectividade', 'wifi'],
+    ['trace', 'TRACEROUTE', 'Rota da Conexão', 'route'],
+    ['dns', 'DNS', 'Consulta de Domínio', 'search'],
+    ['ports', 'PORTAS', 'Teste de Portas', 'ports'],
+    ['http', 'HTTP', 'Testar Site / URL', 'browser'],
+    ['ipmask', 'IPMASK', 'Calculadora IP / Sub-rede', 'mask'],
+  ];
+  // CMD controlado: só estes comandos de diagnóstico (sem terminal livre)
+  const CMDS = {
+    win32: [
+      ['Meus IPs e adaptadores', 'ipconfig /all'], ['Limpar cache DNS', 'ipconfig /flushdns'], ['Tabela de rotas', 'route print'],
+      ['Vizinhos na rede (ARP)', 'arp -a'], ['Conexões e portas em uso', 'netstat -ano'], ['Ping', 'ping -n 4 {host}'],
+      ['Rota até o host', 'tracert -d {host}'], ['Consulta DNS', 'nslookup {host}'], ['Informações do sistema', 'systeminfo'], ['Quem sou eu', 'whoami'],
+    ],
+    darwin: [
+      ['Meus IPs e adaptadores', 'ifconfig'], ['Limpar cache DNS', 'sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'], ['Tabela de rotas', 'netstat -rn'],
+      ['Vizinhos na rede (ARP)', 'arp -a'], ['Conexões e portas em uso', 'lsof -i -P -n | grep LISTEN'], ['Ping', 'ping -c 4 {host}'],
+      ['Rota até o host', 'traceroute -n {host}'], ['Consulta DNS', 'nslookup {host}'], ['Informações do sistema', 'system_profiler SPSoftwareDataType'], ['Quem sou eu', 'whoami'],
+    ],
+  };
+  const DNS_TYPES = ['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'SOA'];
+
+  function mount() {
+    const api = root.stellma; const doc = root.document; if (!doc || !doc.querySelector('#view-infra')) return;
+    const $ = (s, el = doc) => el.querySelector(s);
+    const Check = root.StellmaCheck; const HOST_RE = Check.HOST_RE;
+    const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const toast = (m, bad) => { const t = $('#toast'); t.textContent = m; t.className = 'toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 4000); };
+    const copy = async (text) => { const ok = api.copy ? await api.copy(text) : (await navigator.clipboard.writeText(text), true); toast(ok ? 'Copiado. Cole no terminal.' : 'Não consegui copiar', !ok); };
+    const canFetch = api.canFetch !== false;
+    const desktopOs = ['win32', 'darwin'].includes(api.platform) ? api.platform : 'win32';
+    const cleanHost = (v) => String(v || '').trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+
+    // Grades de ferramentas (Home e tela Ferramentas)
+    function tiles(box) {
+      box.innerHTML = '';
+      for (const [id, name, desc, icon] of TOOLS) {
+        const b = el('button', 'tool-tile' + (id === 'ipmask' ? ' featured' : '')); b.type = 'button'; b.dataset.tool = id;
+        b.innerHTML = root.StellmaIcons.svg(icon, 34);
+        b.append(el('strong', '', name), el('small', '', desc));
+        b.onclick = () => open(id); box.appendChild(b);
+      }
+    }
+    doc.querySelectorAll('.tool-grid').forEach(tiles);
+
+    const panel = $('#toolPanel');
+    function field(form, label, name, attrs = {}) {
+      const l = el('label', attrs.narrow ? 'narrow' : ''); l.append(label);
+      const i = el(attrs.select ? 'select' : 'input'); i.name = name;
+      if (attrs.select) i.innerHTML = attrs.select.map((v) => `<option value="${v}">${v}</option>`).join('');
+      else { i.autocomplete = 'off'; i.setAttribute('autocapitalize', 'off'); i.spellcheck = false; if (attrs.placeholder) i.placeholder = attrs.placeholder; if (attrs.value) i.value = attrs.value; if (attrs.numeric) i.inputMode = 'numeric'; }
+      l.append(i); form.querySelector('.row').append(l); return i;
+    }
+    function form(body, btnText, onSubmit) {
+      const f = el('form', 'form tool-form'); f.append(el('div', 'row'));
+      const go = el('button', 'primary', btnText); go.type = 'submit';
+      body.append(f); const out = el('div', 'tool-out'); body.append(out);
+      f.onsubmit = (e) => { e.preventDefault(); onSubmit(f, out); };
+      setTimeout(() => f.querySelector('.row').append(go), 0);
+      return { f, out };
+    }
+    const table = (rows) => { const t = el('div', 'kv'); for (const [k, v] of rows) { const r = el('div', 'kv-row'); r.append(el('span', '', k), el('b', '', String(v))); t.append(r); } return t; };
+    const needHost = (out, h) => { if (HOST_RE.test(h)) return true; out.replaceChildren(el('p', 'bad-text', 'Informe um host ou IP válido (ex.: 10.1.2.1 ou servidor.empresa.com).')); return false; };
+    let current = null;
+
+    const SCREENS = {
+      ip(body) {
+        const out = el('div', 'tool-out'); body.append(out);
+        const rows = [['IP público', '…'], ['Provedor', '…'], ['Local', '…']];
+        const t = table(rows); out.append(t);
+        const set = (i, v) => { t.children[i].querySelector('b').textContent = v || '—'; };
+        if (!canFetch) { set(0, 'bloqueado neste link'); set(1, ''); set(2, ''); }
+        else fetch('https://speed.cloudflare.com/meta', { cache: 'no-store' }).then((r) => r.json()).then((m) => {
+          set(0, m.clientIp); set(1, m.asOrganization); set(2, [m.city, m.region, m.country].filter(Boolean).join(', '));
+        }).catch(() => api.publicIp().then((r) => { set(0, r.ip); set(1, ''); set(2, ''); }).catch(() => set(0, 'não consegui consultar')));
+        const local = el('div', 'card tool-note');
+        local.append(el('strong', '', 'IP local (da rede interna)'));
+        local.append(el('p', 'hint', 'Por segurança o navegador não mostra o IP da rede local. ' + (api.platform === 'ios' ? 'No iPhone: Ajustes › Wi-Fi › toque no (i) da rede.' : api.platform === 'android' ? 'No Android: Configurações › Wi-Fi › toque na rede conectada.' : 'Copie o comando e cole no terminal:')));
+        if (!api.mobile) { const c = desktopOs === 'win32' ? 'ipconfig' : 'ipconfig getifaddr en0'; const a = el('div', 'actions'); const code = el('code', '', c); const b = el('button', '', 'Copiar comando'); b.type = 'button'; b.onclick = () => copy(c); a.append(code, b); local.append(a); }
+        body.append(local);
+      },
+      speed(body) {
+        const out = el('div', 'tool-out speed-mirror');
+        out.innerHTML = '<div class="dash-speed-row"><div><small>Download</small><div class="dash-big" data-m="#dashDown">—</div></div><div><small>Upload</small><div class="dash-big" data-m="#dashUp">—</div></div><div><small>Latência e variação (jitter)</small><div class="dash-big" data-m="#dashLat">—</div></div></div><p class="hint" data-m="#dashSpeedStatus"></p>';
+        const b = el('button', 'primary', 'Medir velocidade'); b.type = 'button';
+        const sync = () => { out.querySelectorAll('[data-m]').forEach((m) => { const src = $(m.dataset.m); if (src) m.textContent = src.textContent || (m.tagName === 'P' ? '' : '—'); }); const s = $('#dashSpeedBtn'); if (s) { b.disabled = s.disabled; b.textContent = s.textContent; } };
+        b.onclick = () => { if (root.stellmaDashboard) root.stellmaDashboard.runSpeed(); };
+        const a = el('div', 'actions'); a.append(b); body.append(a, out);
+        sync(); const h = setInterval(() => { if (!body.isConnected) return clearInterval(h); sync(); }, 250);
+        body.append(el('p', 'hint', 'Medido com o servidor do Cloudflare mais perto de você. O histórico fica no Início.'));
+        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.')); }
+      },
+      cmd(body) {
+        body.append(el('p', 'hint', 'Só comandos de diagnóstico prontos, sem terminal livre. Copie e cole no Prompt de Comando, PowerShell ou Terminal' + (desktopOs === 'win32' && !api.mobile ? ', ou baixe o .bat que roda com dois cliques.' : '.')));
+        const f = el('form', 'form'); f.innerHTML = '<div class="row"><label>Alvo (host ou IP)<input name="host" placeholder="10.1.2.1" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="narrow">Sistema<select name="os"><option value="win32">Windows</option><option value="darwin">Mac</option></select></label></div>';
+        f.os.value = desktopOs; f.onsubmit = (e) => e.preventDefault(); body.append(f);
+        const list = el('div', 'list'); body.append(list);
+        const render = () => {
+          list.innerHTML = ''; const host = cleanHost(f.host.value); const okHost = HOST_RE.test(host);
+          for (const [label, tpl] of CMDS[f.os.value]) {
+            const needs = tpl.includes('{host}'); const cmd = tpl.replaceAll('{host}', okHost ? host : 'HOST');
+            const row = el('div', 'card cmd'); const meta = el('div', 'meta'); meta.append(el('strong', '', label), el('code', '', cmd)); row.append(meta);
+            const c = el('button', '', 'Copiar'); c.type = 'button'; c.disabled = needs && !okHost; c.onclick = () => copy(cmd); row.append(c);
+            if (f.os.value === 'win32' && api.platform === 'win32' && api.canDownload !== false) {
+              const d = el('button', '', '.bat'); d.type = 'button'; d.disabled = needs && !okHost;
+              d.onclick = () => api.download(`stellma-${label.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-')}.bat`, `@echo off\r\n${cmd}\r\npause\r\n`, 'application/x-bat');
+              row.append(d);
+            }
+            list.append(row);
+          }
+        };
+        f.host.oninput = render; f.os.onchange = render; render();
+      },
+      tcp(body) {
+        const { f, out } = form(body, 'Testar', (f, out) => { const h = cleanHost(f.host.value); if (!needHost(out, h)) return; const p = Check.parsePorts(f.port.value); if (!p.ok || !p.value) { out.textContent = 'Porta inválida (1 a 65535).'; return; } Check.run({ name: h, host: h, port: p.value.split(',')[0] }, out, { only: 'ports' }); });
+        field(f, 'Host ou IP', 'host', { placeholder: '10.1.2.1' }); field(f, 'Porta', 'port', { placeholder: '3389', value: '3389', narrow: true, numeric: true });
+        out.append(el('p', 'hint', 'Equivale ao "telnet host porta": diz se a porta aceita conexão.'));
+      },
+      ping(body) {
+        const { f } = form(body, 'Pingar', async (f, out) => {
+          const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
+          Check.run({ name: h, host: h }, out, { only: 'ping' });
+          if (!canFetch) return;
+          const lat = el('div', 'check-row'); lat.append(el('span', '', 'Latência pela internet (HTTPS)'), el('b', '', 'medindo…'));
+          out.querySelector('.check-list')?.prepend(lat);
+          const r = await api.httpPing(h, 4).catch(() => null); const v = r && r.ok ? r.times.filter((x) => x !== null) : [];
+          lat.querySelector('b').textContent = v.length ? `${Math.round(v.reduce((a, b) => a + b, 0) / v.length)} ms (média de ${v.length})` : 'não respondeu por HTTPS';
+          lat.classList.add(v.length ? 'ok' : 'bad');
+        });
+        field(f, 'Host ou IP', 'host', { placeholder: 'google.com ou 10.1.2.1' });
+      },
+      trace(body) {
+        const { f } = form(body, 'Traçar rota', (f, out) => { const h = cleanHost(f.host.value); if (!needHost(out, h)) return; Check.run({ name: h, host: h }, out, { only: 'trace' }); });
+        field(f, 'Host ou IP', 'host', { placeholder: 'google.com' });
+      },
+      dns(body) {
+        const { f } = form(body, 'Consultar', async (f, out) => {
+          const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do StellMa direto.'; return; }
+          out.textContent = 'Consultando…'; const t0 = performance.now();
+          try {
+            const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(h)}&type=${f.type.value}`, { headers: { accept: 'application/dns-json' }, cache: 'no-store' });
+            const j = await r.json(); const ms = Math.round(performance.now() - t0);
+            const ans = (j.Answer || []).filter((a) => a.type !== 5 || f.type.value === 'CNAME');
+            out.innerHTML = '';
+            out.append(el('p', 'hint', `${f.type.value} de ${h} · ${ms} ms · ${j.Status === 3 ? 'domínio não existe' : ans.length + ' registro(s)'} · via DNS do Cloudflare (1.1.1.1)`));
+            if (ans.length) out.append(table(ans.map((a) => [`${a.name} · TTL ${a.TTL}s`, a.data])));
+            else if (j.Status !== 3) out.append(el('p', 'muted', 'Nenhum registro deste tipo.'));
+          } catch (e) { out.textContent = 'Não consegui consultar: ' + e.message; }
+        });
+        field(f, 'Domínio', 'host', { placeholder: 'empresa.com.br' }); field(f, 'Tipo', 'type', { select: DNS_TYPES, narrow: true });
+      },
+      ports(body) {
+        const { f, out } = form(body, 'Testar portas', (f, out) => {
+          const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
+          const p = Check.parsePorts(f.ports.value); if (!p.ok || !p.value) { out.textContent = 'Portas inválidas. Use números de 1 a 65535 separados por vírgula.'; return; }
+          const list = p.value.split(', ').map(Number); Check.run({ name: h, host: h, port: list[0], ports: list.slice(1).join(',') }, out, { only: 'ports' });
+        });
+        field(f, 'Host ou IP', 'host', { placeholder: '10.1.2.1' }); field(f, 'Portas', 'ports', { value: '3389, 22, 80, 443', placeholder: '3389, 443, 1433' });
+        out.append(el('p', 'hint', 'Até 12 portas. Ex.: 3389 (RDP), 22 (SSH), 443 (HTTPS), 1433 (SQL Server), 5985 (WinRM).'));
+      },
+      http(body) {
+        const { f } = form(body, 'Testar', async (f, out) => {
+          let u = String(f.url.value || '').trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+          let url; try { url = new URL(u); } catch { url = null; }
+          if (!url || !HOST_RE.test(url.hostname.replace(/^\[|\]$/g, ''))) { out.textContent = 'Endereço inválido. Ex.: https://empresa.com.br'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.'; return; }
+          out.textContent = 'Testando…';
+          const once = async (mode) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 10000); const t0 = performance.now(); try { const r = await fetch(url.href, { mode, cache: 'no-store', redirect: 'follow', signal: c.signal }); return { r, ms: Math.round(performance.now() - t0) }; } finally { clearTimeout(tm); } };
+          let res = null, status = null;
+          try { res = await once('cors'); status = res.r.status; } catch { try { res = await once('no-cors'); } catch (e) { res = null; } }
+          out.innerHTML = '';
+          if (url.protocol === 'http:' && root.location.protocol === 'https:') out.append(el('p', 'hint', 'Atenção: a partir de um site seguro (https) o navegador bloqueia endereços http://. Teste com https:// ou use: curl -I ' + url.href));
+          if (!res) { const t = table([['Resultado', 'não respondeu (fora do ar, bloqueado ou mais de 10 s)']]); t.classList.add('bad'); out.append(t); return; }
+          const rows = [['Resultado', status == null ? 'respondeu' : `${status} ${res.r.statusText || ''}`.trim()], ['Tempo de resposta', `${res.ms} ms`], ['Endereço', url.href]];
+          if (res.r.redirected) rows.push(['Redirecionou para', res.r.url]);
+          const t = table(rows); t.classList.add(status == null || status < 400 ? 'ok' : 'bad'); out.append(t);
+          if (status == null) out.append(el('p', 'hint', 'O site respondeu, mas não deixa o navegador ver o código (200, 404…). Para ver o código, use: curl -I ' + url.href));
+        });
+        field(f, 'URL do site', 'url', { placeholder: 'https://empresa.com.br' });
+      },
+      ipmask(body) {
+        const { f, out } = form(body, 'Calcular', (f, out) => {
+          const r = ipmask(f.ip.value, f.mask.value);
+          out.innerHTML = '';
+          if (!r.ok) { out.append(el('p', 'bad-text', r.error)); return; }
+          out.append(table([
+            ['IP', r.ip], ['Máscara', `${r.mask} (/${r.cidr})`], ['Wildcard', r.wildcard], ['Rede', `${r.network}/${r.cidr}`], ['Broadcast', r.broadcast],
+            ['Primeiro host', r.first], ['Último host', r.last], ['Hosts utilizáveis', r.usable.toLocaleString('pt-BR')], ['Total de endereços', r.total.toLocaleString('pt-BR')],
+            ['Classe', r.klass], ['Tipo', r.kind],
+          ]));
+        });
+        field(f, 'IP ou IP/CIDR', 'ip', { placeholder: '192.168.1.10/24', value: '192.168.1.10' });
+        const m = field(f, 'Máscara', 'mask', { select: [] });
+        m.innerHTML = Array.from({ length: 33 }, (_, c) => `<option value="${c}">/${c} · ${toIp(maskOf(c))}</option>`).join('');
+        m.value = '24';
+        f.ip.addEventListener('input', () => { const c = f.ip.value.split('/')[1]; if (/^\d{1,2}$/.test(c || '') && +c <= 32) m.value = c; });
+        setTimeout(() => f.requestSubmit ? f.requestSubmit() : f.onsubmit(new Event('submit')), 0);
+        out.append(el('p', 'hint', 'Digite IP/CIDR (192.168.1.10/24) ou o IP e escolha a máscara.'));
+      },
+    };
+
+    function open(id) {
+      const t = TOOLS.find((x) => x[0] === id); if (!t) return;
+      if (root.stellmaShow) root.stellmaShow('infra');
+      current = id; panel.hidden = false; panel.innerHTML = '';
+      doc.querySelectorAll('#view-infra .tool-tile').forEach((b) => b.classList.toggle('active', b.dataset.tool === id));
+      const head = el('div', 'tool-head'); head.innerHTML = root.StellmaIcons.svg(t[3], 28);
+      const hm = el('div'); hm.append(el('h2', '', t[1]), el('small', '', t[2])); head.append(hm);
+      const x = el('button', 'ghost', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Fechar'); x.onclick = close; head.append(x);
+      const body = el('div', 'tool-body'); panel.append(head, body);
+      SCREENS[id](body);
+      const first = body.querySelector('input'); if (first && !api.mobile) first.focus();
+      panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    function close() { current = null; panel.hidden = true; panel.innerHTML = ''; doc.querySelectorAll('#view-infra .tool-tile').forEach((b) => b.classList.remove('active')); }
+    root.stellmaTools = { open, close, list: TOOLS, current: () => current };
+  }
+
+  const api = { ipmask, TOOLS, CMDS, cidrOfMask };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else { root.StellmaTools = api; if (root.document) mount(); }
+})(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
 </body>

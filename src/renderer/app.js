@@ -27,43 +27,88 @@ async function copyText(text) {
 }
 
 // ---------- navegação ----------
-function show(view) {
-  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+const TITLES = {
+  home: ['Home', 'Tudo o que você precisa, em um só lugar', 'home'],
+  conn: ['Servidores & Equipamentos', 'Grupos, servidores e credenciais', 'servers'],
+  infra: ['Ferramentas', 'Ferramentas de rede, sempre gratuitas', 'tools'],
+  term: ['Comandos', 'Comandos prontos para copiar', 'terminal'],
+  alerts: ['Alertas e histórico', 'O que mudou nos seus servidores', 'bell'],
+  tools: ['Configurações do sistema', 'Atalhos para as telas do sistema', 'settings'],
+  claude: ['Claude Code', 'Abrir ou instalar o Claude Code', 'claude'],
+};
+function show(view, focus) {
+  $$('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view && (b.dataset.focus || '') === (focus || '')));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
+  const t = TITLES[view] || TITLES.home;
+  $('#topTitle').textContent = focus === 'groups' ? 'Grupos / Empresas' : t[0]; $('#topSub').textContent = t[1];
+  const ico = $('#topIco'); ico.dataset.icon = focus === 'groups' ? 'groups' : t[2]; ico.innerHTML = ''; if (window.StellmaIcons) window.StellmaIcons.fill(ico.parentNode);
+  if (view === 'alerts' && window.stellmaStatus) window.stellmaStatus.renderAlerts();
+  if (focus === 'groups') setTimeout(() => { const t2 = $('#tree'); if (t2) t2.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 0);
+  else { $('main').scrollTop = 0; window.scrollTo(0, 0); }
 }
-$$('nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
-$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto)));
+window.stellmaShow = show;
+$$('nav button[data-view]').forEach((b) => b.addEventListener('click', () => show(b.dataset.view, b.dataset.focus)));
+$$('[data-goto]').forEach((b) => b.addEventListener('click', () => show(b.dataset.goto, b.dataset.focus)));
+$('#bellBtn').addEventListener('click', () => show('alerts'));
+// Internet ligada/desligada no rodapé do menu
+function netState() { const on = navigator.onLine; $('#netDot').className = 'dot ' + (on ? 'ok' : 'bad'); $('#netState').textContent = on ? 'Conectado' : 'Sem internet'; }
+window.addEventListener('online', netState); window.addEventListener('offline', netState); netState();
+
+// Busca geral: servidor, IP ou ferramenta
+(function search() {
+  const input = $('#globalSearch'); const box = $('#searchResults');
+  const norm = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function results(q) {
+    const out = []; if (!q) return out;
+    const tools = (window.StellmaTools && window.StellmaTools.TOOLS) || [];
+    for (const [id, name, desc] of tools) if (norm(name + ' ' + desc).includes(q)) out.push({ kind: 'Ferramenta', label: name, sub: desc, go: () => window.stellmaTools.open(id) });
+    const data = window.stellmaConnections && window.stellmaConnections.data;
+    const filterTree = (v, focus) => { show('conn', focus); $('#treeSearch').value = v; $('#treeSearch').dispatchEvent(new Event('input')); };
+    if (data) for (const c of data.connections) if (norm([c.name, c.host].join(' ')).includes(q)) out.push({ kind: 'Servidor', label: c.name || c.host, sub: c.host, go: () => filterTree(c.host || c.name) });
+    if (data) for (const g of data.groups) if (norm(g.name).includes(q)) out.push({ kind: 'Grupo', label: g.name, sub: 'Grupo / empresa', go: () => filterTree(g.name, 'groups') });
+    return out.slice(0, 8);
+  }
+  function render() {
+    const r = results(norm(input.value.trim())); box.innerHTML = ''; box.hidden = !input.value.trim();
+    if (!r.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nada encontrado.'; box.appendChild(p); return; }
+    for (const it of r) {
+      const b = document.createElement('button'); b.type = 'button';
+      const k = document.createElement('small'); k.textContent = it.kind;
+      const l = document.createElement('strong'); l.textContent = it.label;
+      const sub = document.createElement('span'); sub.textContent = it.sub;
+      b.append(k, l, sub); b.onclick = () => { box.hidden = true; input.value = ''; it.go(); }; box.appendChild(b);
+    }
+  }
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const f = box.querySelector('button'); if (f) f.click(); }
+    if (e.key === 'Escape') { input.value = ''; box.hidden = true; }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.top-search')) box.hidden = true; });
+})();
 
 // ---------- início ----------
 async function loadInfo() {
   const r = await api.info(); if (r.ok) info = r;
-  $('#osBadge').textContent = `${info.platformName} · ${WEB ? 'versão web' : 'app desktop'}`;
+  $('#osBadge').textContent = `${WEB ? 'web' : 'desktop'} · ${info.platformName}`;
   const rows = [
-    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', info.hostname],
+    ['Sistema', `${info.platformName} ${info.release || ''} ${info.arch ? '(' + info.arch + ')' : ''}`], ['Computador', WEB ? '' : info.hostname],
     ['Usuário', info.user], ['Navegador', info.browser], ['Processador', info.cpus], ['Memória', info.memory], ['Tela', info.screen],
-    ['Conexão', [info.online, info.connection].filter(Boolean).join(' · ')], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
+    ['Conexão', info.online], ['Idioma / fuso', info.language ? `${info.language} · ${info.timezone}` : ''],
     ['Ligado há', info.uptime], ['IPs', (info.ips || []).join('\n')],
   ];
   $('#sysGrid').innerHTML = '';
   for (const [k, v] of rows) {
     if (!v || !String(v).trim()) continue;
-    const d = document.createElement('div'); d.className = 'card stat';
+    const d = document.createElement('div'); d.className = 'stat';
     d.innerHTML = '<span></span><strong></strong>';
     d.children[0].textContent = k; d.children[1].textContent = v; $('#sysGrid').appendChild(d);
   }
-  if (WEB && api.canFetch) addPublicIp();
+  // IP público fica no painel (dashboard.js)
   if (WEB && !api.canDownload) $('#exportConns')?.remove();
   if (['win32', 'darwin'].includes(info.platform)) $('#cmdOs').value = info.platform;
-  buildTermButtons(); buildTools(); buildNetTools(); renderCmdLib(); renderInstall();
+  buildTermButtons(); buildTools(); renderCmdLib(); renderInstall();
 }
-async function addPublicIp() {
-  try {
-    const r = await api.publicIp(); if (!r.ok) return;
-    const d = document.createElement('div'); d.className = 'card stat';
-    d.innerHTML = '<span>IP público</span><strong></strong>'; d.children[1].textContent = r.ip; $('#sysGrid').appendChild(d);
-  } catch {}
-}
-
 $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
   const q = b.dataset.quick;
   if (q === 'terminal') return call(() => api.openTerminal({}));
@@ -96,7 +141,26 @@ $('#rotateGo').onclick = finishRotate;
 $('#rotateAnyway').onclick = finishRotate;
 $('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
 
+// Windows: o Conectar faz a ativação sozinho quando falta (ou está desatualizada) e depois conecta.
+function needsActivation(c) { const wd = api.winDirect; return WEB && wd && wd.available && (c.type || 'rdp') === 'rdp' && !wd.ready() && !wd.useFile(); }
+function activateThenConnect(c, box) {
+  const wd = api.winDirect;
+  return new Promise((resolve) => {
+    const m = $('#activate');
+    const update = wd.needsUpdate();
+    if (!wd.pending()) wd.enable();
+    $('#activateTitle').textContent = update ? 'Atualizar este PC' : 'Primeira vez neste PC';
+    $('#activateMsg').textContent = `Para ${c.name || c.host} abrir direto${c.password ? ', já com a senha salva' : ''}, este PC precisa de um ajuste ${update ? 'novo' : 'único'}. O arquivo já foi baixado.`;
+    m.hidden = false;
+    const done = (r) => { m.hidden = true; $('#activateGo').onclick = $('#activateAgain').onclick = $('#activateCancel').onclick = $('#activateFile').onclick = null; resolve(r); };
+    $('#activateGo').onclick = () => { wd.confirm(); renderWinDirect(); done(openConnection(c, box)); };
+    $('#activateAgain').onclick = () => { wd.enable(); toast('Baixado de novo: abra o ativar-stellma.cmd'); };
+    $('#activateCancel').onclick = () => done({ ok: false, cancelled: true });
+    $('#activateFile').onclick = () => { wd.setUseFile(); done(openConnection(c, box)); };
+  });
+}
 async function connect(c, box = $('#connHint')) {
+  if (needsActivation(c)) return activateThenConnect(c, box);
   if (needsRotate(c)) {
     rotatePending = { c, box, fired: false };
     $('#rotateName').textContent = c.name || c.host; $('#rotate').hidden = false; updateRotate();
@@ -107,8 +171,15 @@ async function connect(c, box = $('#connHint')) {
 async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
+  if (r?.ok && window.stellmaDashboard) window.stellmaDashboard.noteRecent(c);
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
+  if (r.file && api.canDownload) {
+    const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+    const f = document.createElement('button'); f.type = 'button'; f.className = 'primary save-file'; f.textContent = r.file.label || 'Baixar';
+    f.onclick = () => { api.download(r.file.name, r.file.text, r.file.type); toast('Baixado. Dê dois cliques no arquivo para abrir.'); };
+    wrap.appendChild(f); box.appendChild(wrap);
+  }
   if (r.viaShortcut || r.shortcutInstall) { shortcutActions(c, box, r); return r; }
   if (r.fileMode || r.savedInApp) { appSaveActions(c, box, r); return r; }
   if (r.uri) {
@@ -230,40 +301,6 @@ if (!WEB) {
   $('#stopRun').addEventListener('click', () => currentRun && api.kill(currentRun));
 }
 
-// ---------- rede ----------
-function buildNetTools() {
-  if (WEB && !api.canFetch) {
-    $('#netForm').remove();
-    $('#netOutput').outerHTML = '<p class="hint">Aqui no link os testes de rede ficam bloqueados pelo navegador. Use a aba <b>Comandos</b> (ping, DNS, teste de porta) ou abra o arquivo <code>stellma-web.html</code> no computador.</p>';
-    return;
-  }
-  const opts = WEB
-    ? [['dns', 'DNS (registros A)'], ['dns6', 'DNS (registros AAAA)'], ['mx', 'DNS (e-mail / MX)'], ['httpping', 'Latência HTTPS (4x)'], ['publicip', 'Meu IP público']]
-    : [['ping', 'Ping'], ['trace', 'Traceroute'], ['dns', 'DNS (nslookup)'], ['port', 'Testar porta (host:porta)'], ['ipconfig', 'Meus IPs / interfaces'], ['ports', 'Portas abertas nesta máquina']];
-  $('#netTool').innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-}
-$('#netForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const tool = $('#netTool').value; const host = $('#netHost').value.trim(); const out = $('#netOutput');
-  if (!WEB) { const r = await call(() => api.netCommand(tool, host)); if (r?.ok) runInto(r.command, out); return; }
-  out.textContent = 'Rodando…\n';
-  try {
-    if (tool === 'publicip') { const r = await api.publicIp(); out.textContent = `IP público: ${r.ip}\n`; return; }
-    if (!host) { out.textContent = 'Informe um host.'; return; }
-    if (tool === 'httpping') {
-      const r = await api.httpPing(host); if (!r.ok) throw new Error(r.error);
-      const valid = r.times.filter((t) => t !== null);
-      out.textContent = r.times.map((t, i) => `#${i + 1}  ${t === null ? 'sem resposta' : t + ' ms'}`).join('\n') +
-        (valid.length ? `\n\nmédia ${Math.round(valid.reduce((a, b) => a + b, 0) / valid.length)} ms` : '') +
-        '\n\n(Medido pelo navegador via HTTPS. Para ICMP/ping real, use a aba Comandos.)';
-      return;
-    }
-    const type = { dns: 'A', dns6: 'AAAA', mx: 'MX' }[tool];
-    const r = await api.dns(host, type); if (!r.ok) throw new Error(r.error);
-    out.textContent = r.answers.length ? r.answers.join('\n') : 'Nenhum registro encontrado.';
-  } catch (err) { out.textContent = 'Erro: ' + err.message; }
-});
-
 // ---------- configurações do sistema ----------
 const TOOL_LABELS = {
   taskmgr: 'Gerenciador de tarefas', explorer: 'Arquivos', control: 'Painel de Controle', settings: 'Configurações',
@@ -298,5 +335,20 @@ if (!WEB) {
   $('#pickDir').addEventListener('click', async () => { const r = await call(() => api.pickFolder()); if (r?.path) $('#claudeDir').value = r.path; });
   $('#openClaude').addEventListener('click', () => call(() => api.openClaude({ cwd: $('#claudeDir').value.trim() || undefined }), 'Abrindo Claude Code…'));
 }
+
+// ---------- Windows: Conectar direto no mstsc (ativação única neste PC) ----------
+function renderWinDirect() {
+  // Só informa: a ativação é feita pelo próprio Conectar quando precisa
+  const box = $('#winDirect'); const wd = api.winDirect;
+  if (!box || !WEB || !wd || !wd.available) return;
+  box.hidden = !wd.ready() && !wd.useFile();
+  const acts = $('#winDirectActions'); acts.innerHTML = '';
+  $('#winDirectMsg').textContent = wd.useFile() ? 'Neste PC o Conectar baixa o arquivo .rdp.' : 'Conectar direto ativo neste PC: abre a Área de Trabalho Remota e entra com a senha salva.';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = wd.useFile() ? 'Voltar a abrir direto' : 'Desativar';
+  if (wd.useFile()) { b.onclick = () => { wd.disable(true); renderWinDirect(); }; acts.appendChild(b); return; }
+  b.onclick = () => { wd.disable(); renderWinDirect(); const h = $('#winDirectHelp'); h.hidden = false; h.textContent = 'Abra o arquivo desativar-stellma.cmd que baixou (dois cliques).'; box.hidden = false; };
+  acts.appendChild(b);
+}
+renderWinDirect();
 
 loadInfo();

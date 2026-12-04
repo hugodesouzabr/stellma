@@ -137,8 +137,15 @@
   const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`).join('');
 
   // ---------- conectar ----------
+  // Windows com o Conectar direto ativado: a senha do cofre vai criptografada para o Windows e o mstsc entra direto
+  const winDirectPassword = (s) => api.mode === 'web' && api.winDirect && api.winDirect.available && (s.type || 'rdp') === 'rdp';
+  function connectWithPassword(s, cred, box) {
+    const go = () => connect({ ...s, user: fullUser(cred), password: plain.get(cred.id) }, box);
+    return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
+  }
   async function connectServer(s) {
     const cred = effectiveCred(s);
+    if (cred && cred.secret && winDirectPassword(s)) return connectWithPassword(s, cred, $('#listHint'));
     const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached); // copia no mesmo toque, antes de abrir o app
     const box = $('#listHint');
@@ -170,7 +177,7 @@
     s = s || migrateConn({ groupId: groupId || '', credentialId: groupId ? '' : 'none', type: 'rdp' });
     sf.reset(); sf.id.value = isNew ? '' : s.id;
     sf.groupId.innerHTML = `<option value="">Sem grupo</option>` + opts(groupOptions(), s.groupId);
-    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway']) sf[k].value = s[k] ?? '';
+    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway', 'ports']) sf[k].value = s[k] ?? '';
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) sf[k].checked = !!s[k];
     fillServerCreds(s.credentialId);
     $('#serverTitle').textContent = isNew ? (s.groupId ? `Novo servidor em ${groupPath(s.groupId)}` : 'Novo servidor') : (s.name || s.host);
@@ -189,7 +196,8 @@
   const HOST_RE = /^[A-Za-z0-9._\-\[\]:]{1,253}$/;
   function readServer() {
     const s = { id: sf.id.value || uid() };
-    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway']) s[k] = (sf[k].value || '').trim();
+    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway', 'ports']) s[k] = (sf[k].value || '').trim();
+    if (window.StellmaCheck) s.ports = window.StellmaCheck.parsePorts(s.ports).value;
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) s[k] = sf[k].checked;
     if (s.credentialId === '__new') s.credentialId = s.groupId ? '' : 'none';
     if (s.credentialId !== 'manual') s.user = '';
@@ -214,7 +222,13 @@
   });
   $('#connectFromForm').onclick = async () => {
     const s = readServer(); if (!validServer(s)) return;
-    const cred = effectiveCred(s); const cached = cred && cred.secret && plain.get(cred.id);
+    const cred = effectiveCred(s);
+    if (cred && cred.secret && winDirectPassword(s)) {
+      const r = await connectWithPassword(s, cred, $('#connHint'));
+      if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }
+      return;
+    }
+    const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached);
     const r = await connect({ ...s, user: fullUser(cred) }, $('#connHint')); // abre no mesmo toque
     if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); if (cached) toast('Salvo. Senha copiada: cole quando o app pedir.'); }
@@ -298,7 +312,9 @@
     const row = el('div', 'node server'); row.setAttribute('role', 'treeitem'); row.dataset.id = s.id;
     row.style.setProperty('--depth', depth);
     const main = el('div', 'node-main');
-    main.append(el('span', 'pill', (s.type || 'rdp').toUpperCase()));
+    const st = window.stellmaStatus ? window.stellmaStatus.of(s.id) : null;
+    const dot = el('span', 'dot ' + (st ? st.state : 'unknown')); dot.title = st ? window.stellmaStatus.label(st.state) + ' · ' + new Date(st.at).toLocaleString('pt-BR') : 'Não verificado';
+    main.append(dot, el('span', 'pill', (s.type || 'rdp').toUpperCase()));
     const meta = el('div', 'meta');
     meta.append(el('strong', '', s.name || s.host));
     meta.append(el('small', '', `${s.host}${s.port ? ':' + s.port : ''}`));
@@ -308,6 +324,7 @@
     main.onclick = () => openServer(s);
     const acts = el('div', 'node-actions');
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
+    if (window.StellmaCheck) acts.append(btn('Testar', () => { const box = $('#listHint'); window.StellmaCheck.run(s, box); box.scrollIntoView({ block: 'nearest' }); }, '', 'Ping e portas do servidor'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
     acts.append(btn('Editar', () => openServer(s)));
     acts.append(btn('Duplicar', () => duplicateServer(s)));
@@ -360,6 +377,8 @@
     if (loose.length) { tree.append(el('div', 'loose-title', 'Sem grupo')); loose.forEach((s) => tree.append(serverRow(s, 0))); }
     if (!tree.children.length) tree.append(el('p', 'muted', q ? 'Nada encontrado.' : 'Nenhum grupo ainda. Toque em "+ Novo grupo" (ex.: Grupo GTO) e depois no + do grupo para adicionar servidores.'));
     renderCreds();
+    if (window.stellmaDashboard) window.stellmaDashboard.renderRecent();
+    if (window.stellmaStatus) window.stellmaStatus.render();
   }
   $('#treeSearch').addEventListener('input', render);
   function renderCreds() {
@@ -412,6 +431,6 @@
     e.target.value = '';
   });
 
-  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load };
+  window.stellmaConnections = { get data() { return data; }, effectiveCred, reload: load, connect: (s) => connectServer(s), rerender: () => render() };
   load();
 })();
