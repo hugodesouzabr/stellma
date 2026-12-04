@@ -109,6 +109,7 @@ async function openConnection(c, box) {
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
+  if (r.viaShortcut || r.shortcutInstall) { shortcutActions(c, box, r); return r; }
   if (r.fileMode || r.savedInApp) { appSaveActions(c, box, r); return r; }
   if (r.uri) {
     const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
@@ -124,6 +125,21 @@ async function openConnection(c, box) {
     box.appendChild(wrap);
   }
   return r;
+}
+
+// iPhone: Conectar pelo atalho "StellMa Conectar" (abre o .rdp direto no Windows App)
+function shortcutActions(c, box, r) {
+  const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+  const add = (el) => { wrap.appendChild(el); return el; };
+  const b = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; return add(x); };
+  const a = (cls, label, href) => { const x = document.createElement('a'); x.className = 'button ' + cls; x.textContent = label; x.href = href; return add(x); };
+  b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => openConnection(c, box));
+  if (api.shortcut.install) a('install-shortcut', 'Instalar o atalho', api.shortcut.install);
+  b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
+  a('store', 'Não tenho o Windows App (App Store)', api.appStoreUrl);
+  box.appendChild(wrap);
+  box.hidden = false;
+  try { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
 }
 
 // iPhone: servidor salvo no Windows App por arquivo .rdp
@@ -145,6 +161,7 @@ function appSaveActions(c, box, r) {
   }
   btn('via-link', 'Abrir por link (sem salvar)', () => openConnection({ ...c, viaLink: true }, box));
   if (r.address) btn('copy-addr', 'Copiar endereço', () => copyText(r.address));
+  if (api.shortcut) btn('use-shortcut', `Já tenho o atalho "${api.shortcut.name}"`, () => { api.shortcut.set(true); openConnection(c, box); });
   if (r.fileMode && api.appStoreUrl) { const st = document.createElement('a'); st.className = 'button store'; st.href = api.appStoreUrl; st.textContent = 'Não tenho o Windows App (App Store)'; wrap.appendChild(st); }
   box.appendChild(wrap);
   const tip = document.createElement('p'); tip.className = 'hint';

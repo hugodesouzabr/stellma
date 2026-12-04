@@ -61,7 +61,7 @@ const CAPTURE = () => {
       window.__files.push(rec); window.__events.push({ kind: 'file', rec });
       fetch(a.href).then((r) => r.text()).then((t) => { rec.text = t; });
     }
-    if (a && /^(rdp|ssh|vnc|ms-|x-apple|itms-apps)/i.test(a.getAttribute('href') || '')) {
+    if (a && /^(rdp|ssh|vnc|ms-|x-apple|itms-apps|shortcuts|https:\/\/www\.icloud\.com)/i.test(a.getAttribute('href') || '')) {
       e.preventDefault(); window.__events.push({ kind: 'link', href: a.getAttribute('href') });
       window.__opened.push({ href: a.getAttribute('href'), protocol: a.protocol, target: a.target, activation: navigator.userActivation ? navigator.userActivation.isActive : null });
     }
@@ -187,6 +187,21 @@ async function rotateIfAsked(p) {
       await f.selectOption('#serverForm select[name=resolution]', 'full').catch(() => {});
       const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connectFromForm')]);
       ok(!!dl4, 'mudou a resolução: baixa de novo para atualizar no Windows App');
+      // Atalho do iPhone: abre o .rdp direto no Windows App
+      const n0 = (await f.evaluate(() => window.__opened)).length;
+      await f.tap('#connHint button.use-shortcut'); await p.waitForTimeout(300);
+      let sc = (await f.evaluate(() => window.__opened)).slice(n0);
+      const scUrl = sc[0] && new URL(sc[0].href);
+      ok(sc.length === 1 && sc[0].href.startsWith('shortcuts://run-shortcut?'), '"Já tenho o atalho" chama o atalho', JSON.stringify(sc.map((x) => x.href.slice(0, 60))));
+      ok(scUrl && scUrl.searchParams.get('name') === 'StellMa Conectar' && scUrl.searchParams.get('input') === 'text', 'atalho certo, recebendo texto');
+      ok(scUrl && scUrl.searchParams.get('text').includes('full address:s:10.0.0.5') && scUrl.searchParams.get('text').includes('username:s:EMPRESA\\hugo'), 'o atalho recebe o .rdp completo');
+      ok(sc[0] && sc[0].activation !== false, 'atalho chamado dentro do toque');
+      const dl5 = await Promise.all([p.waitForEvent('download', { timeout: 1500 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);
+      sc = (await f.evaluate(() => window.__opened)).slice(n0);
+      ok(!dl5 && sc.length === 2 && sc[1].href.startsWith('shortcuts://'), 'depois disso, Conectar vai direto pelo atalho (sem baixar arquivo)');
+      ok(await f.isVisible('#connHint button.no-shortcut'), 'opção para voltar ao arquivo');
+      const [dl6] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), f.tap('#connHint button.no-shortcut')]);
+      ok(!!dl6 && !(await f.evaluate(() => window.stellma.shortcut.ready())), '"Sem atalho" volta a baixar o arquivo');
     }
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
@@ -222,6 +237,25 @@ async function rotateIfAsked(p) {
     const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.tap('#connectFromForm')]);
     ok(dl4 && /\.rdp$/.test(dl4.suggestedFilename()), 'Conectar já baixa o .rdp para o Windows App', dl4 && dl4.suggestedFilename());
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
+    await ctx.close();
+  }
+
+  // ---------- 4b. Primeira vez com o link do atalho configurado ----------
+  console.log('\n4b. iPhone: instala o atalho na primeira vez');
+  {
+    const ctx = await b.newContext({ ...devices['iPhone 13'] }); await ctx.addInitScript(CAPTURE);
+    await ctx.addInitScript(() => { window.STELLMA_CONFIG = { shortcutUrl: 'https://www.icloud.com/shortcuts/teste123' }; });
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+    await p.goto(base + '/site/'); await p.waitForTimeout(500);
+    await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
+    await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    let op = await p.evaluate(() => window.__opened);
+    ok(op.length === 1 && op[0].href === 'https://www.icloud.com/shortcuts/teste123', '1º Conectar abre "Adicionar Atalho"', JSON.stringify(op.map((o) => o.href)));
+    ok((await p.textContent('#connHint')).includes('Adicionar Atalho'), 'explica o único toque: Adicionar Atalho');
+    await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    op = await p.evaluate(() => window.__opened);
+    ok(op.length === 2 && op[1].href.startsWith('shortcuts://run-shortcut?name=StellMa%20Conectar&input=text&text=full%20address'), '2º Conectar já abre pelo atalho', op[1] && op[1].href.slice(0, 90));
+    ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
   }
 

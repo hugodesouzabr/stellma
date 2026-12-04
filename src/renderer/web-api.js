@@ -51,6 +51,12 @@
       if (!left && !document.hidden) openUri(APP_STORE_WINDOWS_APP);
     }, ms);
   }
+  // Atalho "StellMa Conectar" (app Atalhos): Receber texto › Definir Nome (.rdp) › Abrir Arquivo no Windows App
+  const IOS_SHORTCUT = { name: 'StellMa Conectar', install: (window.STELLMA_CONFIG && window.STELLMA_CONFIG.shortcutUrl) || '' }; // install = link do iCloud do atalho (preenchido quando existir)
+  const SHORTCUT_KEY = 'stellma.shortcut';
+  function shortcutReady() { try { return localStorage.getItem(SHORTCUT_KEY) === 'ready'; } catch { return false; } }
+  function setShortcutReady(on) { try { on ? localStorage.setItem(SHORTCUT_KEY, 'ready') : localStorage.removeItem(SHORTCUT_KEY); } catch {} }
+  function shortcutRunUrl(text) { return `shortcuts://run-shortcut?name=${encodeURIComponent(IOS_SHORTCUT.name)}&input=text&text=${encodeURIComponent(text)}`; }
   // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
   const SAVED = 'stellma.savedInApp';
   function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
@@ -98,7 +104,7 @@
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -129,6 +135,16 @@
         if (platform === 'ios' && !embedded && !opts.viaLink) {
           const key = savedKey(fileText);
           const pc = (name || host);
+          const base = { uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : '') };
+          // Atalho do iPhone: recebe o .rdp e abre direto no Windows App (sem escolher app, sem app Arquivos)
+          if (!opts.noShortcut && shortcutReady()) {
+            openUri(shortcutRunUrl(fileText));
+            return ok({ ...base, viaShortcut: true, hint: `Abrindo "${pc}" no Windows App…` });
+          }
+          if (!opts.noShortcut && IOS_SHORTCUT.install) {
+            openUri(IOS_SHORTCUT.install); setShortcutReady(true);
+            return ok({ ...base, shortcutInstall: true, hint: 'Primeira vez neste iPhone: toque em "Adicionar Atalho" e depois volte aqui e toque em Conectar de novo.' });
+          }
           if (!opts.resave && savedInApp().includes(key)) {
             return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
               hint: `"${pc}" já está salvo no Windows App. Abra o Windows App e toque nele (abre na horizontal).` });
