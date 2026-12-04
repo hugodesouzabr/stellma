@@ -141,7 +141,26 @@ $('#rotateGo').onclick = finishRotate;
 $('#rotateAnyway').onclick = finishRotate;
 $('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
 
+// Windows: o Conectar faz a ativação sozinho quando falta (ou está desatualizada) e depois conecta.
+function needsActivation(c) { const wd = api.winDirect; return WEB && wd && wd.available && (c.type || 'rdp') === 'rdp' && !wd.ready() && !wd.useFile(); }
+function activateThenConnect(c, box) {
+  const wd = api.winDirect;
+  return new Promise((resolve) => {
+    const m = $('#activate');
+    const update = wd.needsUpdate();
+    if (!wd.pending()) wd.enable();
+    $('#activateTitle').textContent = update ? 'Atualizar este PC' : 'Primeira vez neste PC';
+    $('#activateMsg').textContent = `Para ${c.name || c.host} abrir direto${c.password ? ', já com a senha salva' : ''}, este PC precisa de um ajuste ${update ? 'novo' : 'único'}. O arquivo já foi baixado.`;
+    m.hidden = false;
+    const done = (r) => { m.hidden = true; $('#activateGo').onclick = $('#activateAgain').onclick = $('#activateCancel').onclick = $('#activateFile').onclick = null; resolve(r); };
+    $('#activateGo').onclick = () => { wd.confirm(); renderWinDirect(); done(openConnection(c, box)); };
+    $('#activateAgain').onclick = () => { wd.enable(); toast('Baixado de novo: abra o ativar-stellma.cmd'); };
+    $('#activateCancel').onclick = () => done({ ok: false, cancelled: true });
+    $('#activateFile').onclick = () => { wd.setUseFile(); done(openConnection(c, box)); };
+  });
+}
 async function connect(c, box = $('#connHint')) {
+  if (needsActivation(c)) return activateThenConnect(c, box);
   if (needsRotate(c)) {
     rotatePending = { c, box, fired: false };
     $('#rotateName').textContent = c.name || c.host; $('#rotate').hidden = false; updateRotate();
@@ -319,27 +338,16 @@ if (!WEB) {
 
 // ---------- Windows: Conectar direto no mstsc (ativação única neste PC) ----------
 function renderWinDirect() {
+  // Só informa: a ativação é feita pelo próprio Conectar quando precisa
   const box = $('#winDirect'); const wd = api.winDirect;
   if (!box || !WEB || !wd || !wd.available) return;
-  box.hidden = false;
+  box.hidden = !wd.ready() && !wd.useFile();
   const acts = $('#winDirectActions'); acts.innerHTML = '';
-  const add = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.onclick = fn; acts.appendChild(b); };
-  const help = $('#winDirectHelp');
-  if (wd.needsUpdate && wd.needsUpdate()) {
-    $('#winDirectMsg').textContent = 'Atualize a ativação: o Conectar passa a entrar direto com a senha salva e o Testar mostra o ping e as portas de cada servidor.';
-    add('Atualizar ativação', () => { wd.enable(); renderWinDirect(); showSetupHelp(); }, 'primary');
-  } else if (wd.enabled()) {
-    $('#winDirectMsg').textContent = 'Conectar abre a Área de Trabalho Remota (mstsc) direto neste PC, já com a senha salva, sem baixar arquivo.';
-    add('Baixar a ativação de novo', () => { wd.enable(); showSetupHelp(); });
-    add('Desativar', () => { wd.disable(); renderWinDirect(); help.hidden = false; help.textContent = 'Abra o arquivo desativar-stellma.cmd que baixou (dois cliques). O Conectar volta a baixar o arquivo .rdp.'; }, 'ghost');
-  } else {
-    $('#winDirectMsg').textContent = 'Quer que o Conectar abra o mstsc direto, sem baixar arquivo? Ative uma vez neste PC (só para o seu usuário, sem instalar programa).';
-    add('Ativar neste PC', () => { wd.enable(); renderWinDirect(); showSetupHelp(); }, 'primary');
-  }
-  function showSetupHelp() {
-    help.hidden = false;
-    help.textContent = 'Abra o arquivo ativar-stellma.cmd que baixou (dois cliques). Se o Windows avisar, clique em "Mais informações" e "Executar assim mesmo". Quando aparecer "Pronto!", volte aqui e clique em Conectar.';
-  }
+  $('#winDirectMsg').textContent = wd.useFile() ? 'Neste PC o Conectar baixa o arquivo .rdp.' : 'Conectar direto ativo neste PC: abre a Área de Trabalho Remota e entra com a senha salva.';
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = wd.useFile() ? 'Voltar a abrir direto' : 'Desativar';
+  if (wd.useFile()) { b.onclick = () => { wd.disable(true); renderWinDirect(); }; acts.appendChild(b); return; }
+  b.onclick = () => { wd.disable(); renderWinDirect(); const h = $('#winDirectHelp'); h.hidden = false; h.textContent = 'Abra o arquivo desativar-stellma.cmd que baixou (dois cliques).'; box.hidden = false; };
+  acts.appendChild(b);
 }
 renderWinDirect();
 

@@ -322,3 +322,11 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
   .al-row { grid-template-columns: 1fr 1fr; } .al-head { display: none; }
   .home-side { grid-template-columns: 1fr; }
 }
+
+/* Ativação no Conectar (Windows) */
+.modal { position: fixed; inset: 0; z-index: 60; background: #000a; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal-card { max-width: 520px; width: 100%; }
+.modal-card h2 { margin: 0 0 8px; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 20px; }
+.modal-card .steps { margin: 8px 0 16px; }
+.win-direct { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; }
+.win-direct p { margin: 0; flex: 1; }

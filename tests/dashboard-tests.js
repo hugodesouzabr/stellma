@@ -53,7 +53,7 @@ const CASES = [
     const ctx = await b.newContext({ ...opts, acceptDownloads: true });
     // Links que abririam outros apps (rdp:, atalho do iPhone, etc.) não saem da página durante o teste
     await ctx.addInitScript(() => document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a'); if (a && !a.href.startsWith(location.origin) && !a.download) e.preventDefault(); }, true));
-    if (plat) await ctx.addInitScript((p) => Object.defineProperty(navigator, 'platform', { get: () => p }), plat);
+    if (plat) await ctx.addInitScript((p) => { Object.defineProperty(navigator, 'platform', { get: () => p }); localStorage.setItem('stellma.winDirect', 'rdp'); }, plat);
     if (!REAL) await fakeNet(ctx);
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message));
     await p.goto(base);

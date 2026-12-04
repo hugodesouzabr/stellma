@@ -213,7 +213,7 @@ async function rotateIfAsked(p) {
   for (const [os, ua, plat] of [['Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', 'Win32'], ['Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', 'MacIntel']]) {
     console.log(`\n3. ${os} (arquivo no computador)`);
     const ctx = await b.newContext({ userAgent: ua, acceptDownloads: true });
-    await ctx.addInitScript((pl) => Object.defineProperty(navigator, 'platform', { get: () => pl }), plat);
+    await ctx.addInitScript((pl) => { Object.defineProperty(navigator, 'platform', { get: () => pl }); localStorage.setItem('stellma.winDirect', 'rdp'); }, plat);
     const p = await ctx.newPage(); await p.goto(base + '/stellma-web.html'); await p.waitForTimeout(500);
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#connectFromForm')]);
@@ -439,7 +439,7 @@ async function rotateIfAsked(p) {
   console.log('\n6. Opções no arquivo .rdp (Windows)');
   {
     const ctx = await b.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', acceptDownloads: true });
-    await ctx.addInitScript((d) => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stellma.connections', d); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(savedData));
+    await ctx.addInitScript((d) => { Object.defineProperty(navigator, 'platform', { get: () => 'Win32' }); localStorage.setItem('stellma.winDirect', 'rdp'); if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stellma.connections', d); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(savedData));
     const p = await ctx.newPage(); await p.goto(base + '/site/'); await p.waitForTimeout(500); await p.click('[data-view=conn]');
     const rdpOf = async (name) => {
       const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('#tree .node.server', { hasText: name }).getByRole('button', { name: 'Conectar' }).click()]);

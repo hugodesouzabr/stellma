@@ -138,7 +138,7 @@
 
   // ---------- conectar ----------
   // Windows com o Conectar direto ativado: a senha do cofre vai criptografada para o Windows e o mstsc entra direto
-  const winDirectPassword = (s) => api.mode === 'web' && api.winDirect && api.winDirect.key && api.winDirect.key() && (s.type || 'rdp') === 'rdp';
+  const winDirectPassword = (s) => api.mode === 'web' && api.winDirect && api.winDirect.available && (s.type || 'rdp') === 'rdp';
   function connectWithPassword(s, cred, box) {
     const go = () => connect({ ...s, user: fullUser(cred), password: plain.get(cred.id) }, box);
     return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));

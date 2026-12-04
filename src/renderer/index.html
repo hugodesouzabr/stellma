@@ -334,6 +334,23 @@
       <button type="button" class="ghost" id="rotateCancel">Cancelar</button>
     </div>
   </div>
+  <div id="activate" class="modal" hidden role="dialog" aria-labelledby="activateTitle">
+    <div class="card modal-card">
+      <h2 id="activateTitle">Primeira vez neste PC</h2>
+      <p id="activateMsg"></p>
+      <ol class="steps">
+        <li>Abra o arquivo <b>ativar-stellma.cmd</b> que acabou de baixar (dois cliques). Se o Windows avisar, clique em "Mais informações" e "Executar assim mesmo".</li>
+        <li>Quando aparecer <b>Pronto!</b>, clique em Conectar aqui embaixo.</li>
+      </ol>
+      <div class="actions">
+        <button type="button" class="primary" id="activateGo">Conectar</button>
+        <button type="button" id="activateAgain">Baixar de novo</button>
+        <button type="button" class="ghost" id="activateCancel">Cancelar</button>
+      </div>
+      <p class="hint">Este PC bloqueia arquivos .cmd? <button type="button" class="link" id="activateFile">Usar arquivo .rdp neste PC</button></p>
+      <p class="hint">É uma vez só, para o seu usuário, sem instalar programa. Depois o Conectar abre a Área de Trabalho Remota e entra direto com a senha salva.</p>
+    </div>
+  </div>
   <div id="toast" class="toast" hidden></div>
   <script src="icons.js"></script>
   <script src="rdp-options.js"></script>

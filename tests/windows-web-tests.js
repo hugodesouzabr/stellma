@@ -86,30 +86,21 @@ function serve() {
     await p.fill('#serverForm [name=name]', 'ADDDS01'); await p.fill('#serverForm [name=host]', '10.1.2.1');
     await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(200);
 
+    // Primeiro Conectar neste PC: a ativação vem embutida (baixa o ativar-stellma.cmd e só pede para confirmar)
+    ok(await p.isHidden('#winDirect'), 'sem botão solto de ativar');
     let f = await download(() => p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'));
-    ok(f.name === 'ADDDS01.rdp', 'Conectar baixa ADDDS01.rdp', f.name);
-    ok(f.text.includes('full address:s:10.1.2.1') && f.text.includes('username:s:EMPRESA\\hugo'), '.rdp com servidor e usuário da credencial do grupo');
-    ok(f.text.includes('prompt for credentials:i:0'), '.rdp usa a senha lembrada pelo Windows (não pergunta de novo)');
-    ok(!f.text.includes('S3nha'), 'a senha não vai para o arquivo');
-    ok((await clip()) === 'S3nha forte!', 'senha copiada para colar na primeira vez');
-    ok((await p.textContent('#listHint')).includes('Lembrar-me'), 'explica o "Lembrar-me" do Windows');
-
-    // Depois de recarregar, o cofre está bloqueado: baixa o .rdp e oferece copiar a senha
-    await p.reload(); await p.waitForTimeout(400); await p.click('[data-view=conn]');
-    await p.evaluate(() => navigator.clipboard.writeText('-'));
-    f = await download(() => p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'));
-    ok(f.name === 'ADDDS01.rdp' && (await clip()) === '-', 'com o cofre bloqueado, baixa o .rdp sem pedir a senha mestra');
-    await p.click('#listHint button:has-text("Copiar senha")');
-    await p.fill('#vaultForm [name=master]', 'mestra123'); await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(800);
-    ok((await clip()) === 'S3nha forte!', '"Copiar senha" pede a senha mestra e copia');
-
-    // Conectar direto no mstsc: ativação única e link stellma:
-    ok(await p.isVisible('#winDirect') && (await p.textContent('#winDirect')).includes('Ativar neste PC'), 'oferece ativar o Conectar direto');
-    f = await download(() => p.click('#winDirect button:has-text("Ativar neste PC")'));
-    ok(f.name === 'ativar-stellma.cmd' && f.text.includes('#=PS=#') && f.text.includes('HKCU:\\Software\\Classes\\stellma') && !f.text.includes('S3nha'), 'baixa ativar-stellma.cmd (registro só do usuário, sem senha)', f.name);
-    ok((await p.textContent('#winDirectHelp')).includes('dois cliques'), 'explica como ativar');
+    ok(f.name === 'ativar-stellma.cmd' && f.text.includes('#=PS=#') && f.text.includes('HKCU:\\Software\\Classes\\stellma') && !f.text.includes('S3nha'), 'Conectar baixa sozinho o ativar-stellma.cmd (registro só do usuário, sem senha)', f.name);
+    ok(await p.isVisible('#activate') && (await p.textContent('#activate')).includes('dois cliques') && (await p.textContent('#activateMsg')).includes('senha salva'), 'mostra um passo só: abrir o arquivo e clicar em Conectar');
+    // Cancelar não conecta; o próximo Conectar não baixa de novo
+    await p.click('#activateCancel');
+    ok(await p.isHidden('#activate') && !(await p.evaluate(() => (window.__opened || []).some((u) => u.startsWith('stellma:rdp')))), 'Cancelar fecha sem conectar');
+    const nDl = { n: 0 }; const cnt = () => nDl.n++; p.on('download', cnt);
+    await p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'); await p.waitForTimeout(300);
+    ok(await p.isVisible('#activate') && nDl.n === 0, 'arquivo já baixado: não baixa de novo, só pede a confirmação');
+    p.off('download', cnt);
     const nDown = { n: 0 }; p.on('download', () => nDown.n++);
-    await p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'); await p.waitForTimeout(400);
+    await p.click('#activateGo'); await p.waitForTimeout(400);
+    ok(await p.evaluate(() => window.stellma.winDirect.ready()), 'confirmou: este PC fica ativado');
     const link = await p.evaluate(() => window.__opened.slice(-1)[0]);
     ok(/^stellma:rdp\?d=[A-Za-z0-9_-]+&s=[A-Za-z0-9_-]+$/.test(link || ''), 'Conectar abre o link stellma: (mstsc direto, com a senha criptografada)', link);
     const part = (k) => Buffer.from(new URL(link.replace('stellma:rdp', 'http://x/')).searchParams.get(k).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
@@ -127,7 +118,14 @@ function serve() {
     ok(decoded.includes('full address:s:10.1.2.1') && decoded.includes('username:s:EMPRESA\\hugo') && decoded.includes('prompt for credentials:i:0') && !decoded.includes('S3nha'), 'o link leva servidor, usuário e opções, sem a senha');
     ok(nDown.n === 0, 'não baixa arquivo');
     f = await download(() => p.click('#listHint button.save-file'));
-    ok(f.name === 'ADDDS01.rdp', 'se não abrir, botão baixa o .rdp');
+    ok(f.name === 'ADDDS01.rdp' && f.text.includes('prompt for credentials:i:0') && !f.text.includes('S3nha'), 'se não abrir, botão baixa o .rdp (sem a senha)');
+    ok(await p.isVisible('#winDirect') && (await p.textContent('#winDirect')).includes('ativo'), 'mostra que o Conectar direto está ativo');
+    // Depois de recarregar: Conectar pede a senha mestra e entra direto, sem perguntar de ativação
+    await p.reload(); await p.waitForTimeout(400); await p.click('[data-view=conn]');
+    await p.click('.node.server:has-text("ADDDS01") button:has-text("Conectar")'); await p.waitForTimeout(200);
+    ok(await p.isVisible('#vaultForm') && await p.isHidden('#activate'), 'próximas vezes: só a senha mestra, sem ativação');
+    await p.fill('#vaultForm [name=master]', 'mestra123'); await p.click('#vaultForm button[type=submit]'); await p.waitForTimeout(800);
+    ok(/^stellma:rdp\?d=[A-Za-z0-9_-]+&s=[A-Za-z0-9_-]+$/.test(await p.evaluate(() => window.__opened.slice(-1)[0]) || ''), 'e abre direto com a senha');
     // Testar servidor (ping e portas): portas extras configuradas no servidor
     await p.click('.node.server:has-text("ADDDS01") button:has-text("Editar")');
     await p.fill('#serverForm [name=ports]', '443, 1433 abc 70000');
@@ -138,7 +136,7 @@ function serve() {
     ok(tl === 'stellma:test?h=10.1.2.1&p=3389,443,1433', 'ativado: Testar abre o ping e as portas no PowerShell (link stellma:test)', tl);
     ok((await p.textContent('#listHint')).includes('PowerShell'), 'explica onde aparece o resultado');
     await p.click('#winDirect button:has-text("Desativar")').catch(() => {}); await p.waitForTimeout(300);
-    ok(!(await p.evaluate(() => window.stellma.winDirect.enabled())), 'Desativar volta a baixar o .rdp');
+    ok(!(await p.evaluate(() => window.stellma.winDirect.enabled())), 'Desativar desliga o Conectar direto');
     await p.click('.node.server:has-text("ADDDS01") button:has-text("Testar")'); await p.waitForTimeout(300);
     const rows = await p.$$eval('#listHint .check-row', (r) => r.map((x) => x.textContent));
     ok(rows.some((r) => r.startsWith('Porta 3389')) && rows.some((r) => r.startsWith('Porta 443')) && rows.some((r) => r.startsWith('Porta 1433')), 'sem ativação: lista ping e as 3 portas', rows.join(' | '));

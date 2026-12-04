@@ -109,16 +109,23 @@
     available: platform === 'win32' && !embedded,
     // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
     // '3' = atual (senha + Testar); '2' = senha sem Testar; '1' = sem senha. As antigas pedem para ativar de novo.
+    // 'p' = arquivo de ativação baixado, esperando o usuário abrir (vira '3' quando ele confirma no Conectar)
     enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2', '3'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    ready: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    pending: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === 'p'; } catch { return false; } },
     needsUpdate: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
     canTest: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
-    key: () => { try { return ['2', '3'].includes(localStorage.getItem(WD)) ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
+    key: () => { try { return ['2', '3', 'p'].includes(localStorage.getItem(WD)) ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
     enable: () => {
       const key = window.StellmaWinDirect.newKey();
       download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(key), 'application/x-bat');
-      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, '3'); } catch {}
+      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, 'p'); } catch {}
     },
-    disable: () => { download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
+    // 'rdp' = neste PC o usuário preferiu baixar o .rdp (ex.: PC da empresa que bloqueia scripts)
+    useFile: () => { try { return localStorage.getItem(WD) === 'rdp'; } catch { return false; } },
+    setUseFile: () => { try { localStorage.setItem(WD, 'rdp'); localStorage.removeItem(WD + '.key'); } catch {} },
+    confirm: () => { try { if (localStorage.getItem(WD) === 'p') localStorage.setItem(WD, '3'); } catch {} },
+    disable: (quiet) => { if (!quiet) download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
   };
   window.stellma = {
     mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP, shortcut: { name: IOS_SHORTCUT.name, install: IOS_SHORTCUT.install, ready: shortcutReady, set: setShortcutReady },
