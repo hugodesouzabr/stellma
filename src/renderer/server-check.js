@@ -38,7 +38,7 @@
   // Script PowerShell do teste (host e portas já validados: só letras, números, ponto, hífen e vírgula)
   function testScript(host, ports) {
     return [
-      `$Host.UI.RawUI.WindowTitle = 'StellMa - teste de ${host}'`,
+      `$Host.UI.RawUI.WindowTitle = 'Stellma - teste de ${host}'`,
       `Write-Host ''; Write-Host 'Ping ${host}' -ForegroundColor Cyan`,
       `ping -n 4 ${host}`,
       `Write-Host ''; Write-Host 'Portas' -ForegroundColor Cyan`,
@@ -51,12 +51,12 @@
       `Write-Host ''`,
     ].join('\r\n');
   }
-  const batFile = (host, ports) => `@echo off\r\nREM StellMa: teste de ${host}\r\ntitle StellMa - teste de ${host}\r\nset "STELLMA_SELF=%~f0"\r\n` +
+  const batFile = (host, ports) => `@echo off\r\nREM Stellma: teste de ${host}\r\ntitle Stellma - teste de ${host}\r\nset "STELLMA_SELF=%~f0"\r\n` +
     `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iex (([IO.File]::ReadAllText($env:STELLMA_SELF) -split ('#=P'+'S=#'), 2)[1])"\r\n` +
     `pause\r\nexit /b\r\n#=PS=#\r\n${testScript(host, ports)}\r\n`;
   const testUri = (host, ports) => `stellma:test?h=${host}&p=${ports.join(',')}`;
   // .bat só de ping ou só de traceroute (ferramentas Ping e Traceroute)
-  const simpleBat = (only, host) => `@echo off\r\ntitle StellMa - ${only === 'trace' ? 'rota' : 'ping'} de ${host}\r\n` +
+  const simpleBat = (only, host) => `@echo off\r\ntitle Stellma - ${only === 'trace' ? 'rota' : 'ping'} de ${host}\r\n` +
     (only === 'trace' ? `tracert -d -h 30 ${host}` : `ping -n 4 ${host}`) + `\r\npause\r\n`;
 
   // Comandos prontos para copiar, por sistema
