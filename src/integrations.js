@@ -78,21 +78,14 @@ function shQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 // ---------- RDP (Área de Trabalho Remota) ----------
 // Gera um arquivo .rdp temporário e abre com o cliente nativo:
 //  Windows -> mstsc.exe   |   Mac -> "Windows App" / "Microsoft Remote Desktop" (App Store)
-async function openRdp({ host, port, user, fullscreen = true, multimon = false, width, height }) {
-  checkHost(host); checkUser(user); port = checkPort(port);
-  const lines = [
-    `full address:s:${host}${port ? ':' + port : ''}`,
-    `screen mode id:i:${fullscreen ? 2 : 1}`,
-    `use multimon:i:${multimon ? 1 : 0}`,
-    'prompt for credentials:i:1',
-    'redirectclipboard:i:1',
-    'audiomode:i:0',
-    'drivestoredirect:s:',
-  ];
-  if (user) lines.push(`username:s:${user}`);
-  if (!fullscreen && width && height) lines.push(`desktopwidth:i:${Number(width)}`, `desktopheight:i:${Number(height)}`);
+const { buildRdpFile } = require('./renderer/rdp-options.js');
+async function openRdp(opts) {
+  const { host, user } = opts; checkHost(host); checkUser(user); const port = checkPort(opts.port);
+  if (opts.gateway) checkHost(opts.gateway);
+  if (!opts.resolution) opts = { ...opts, resolution: opts.fullscreen === false ? 'fit' : 'full' };
+  const lines = [buildRdpFile({ ...opts, port })];
   const file = path.join(os.tmpdir(), `stellma-${host.replace(/[^A-Za-z0-9.-]/g, '_')}.rdp`);
-  fs.writeFileSync(file, lines.join('\r\n'), 'utf8');
+  fs.writeFileSync(file, lines.join(''), 'utf8');
   if (IS_WIN) return detached('mstsc.exe', [file]);
   if (IS_MAC) {
     // tenta "Windows App" (novo nome), depois "Microsoft Remote Desktop", depois o app padrão para .rdp

@@ -19,7 +19,7 @@
   // style 'A': dois-pontos codificados (%3A) -> URL válida para o Safari, o app decodifica.
   // style 'B': sem barras (rdp:full%20address=...) -> também válida.
   // style 'C': exatamente como no exemplo da Microsoft (o Safari pode recusar).
-  function rdpUri({ host, port, user }, style = 'A', userMode = 'split') {
+  function rdpUri({ host, port, user }, style = 'A', userMode = 'split', extras = []) {
     const enc = (v) => String(v).replace(/%/g, '%25').replace(/ /g, '%20').replace(/&/g, '%26').replace(/#/g, '%23').replace(/\\/g, '%5C').replace(/@/g, '%40');
     const kv = [['full address', 's', host + ':' + (port || 3389)]];
     let u = user || '', dom = '';
@@ -28,6 +28,7 @@
       if (userMode === 'raw') kv.push(['username', 's', user]);
       else { kv.push(['username', 's', u]); if (dom) kv.push(['domain', 's', dom]); }
     }
+    kv.push(...extras);
     const sep = style === 'A' ? '%3A' : ':';
     const body = kv.map(([k, t, v]) => `${k.replace(/ /g, '%20')}=${t}${sep}${style === 'A' ? enc(v).replace(/:/g, '%3A') : enc(v)}`).join('&');
     return (style === 'B' ? 'rdp:' : 'rdp://') + body;
@@ -95,17 +96,16 @@
     }),
 
     // RDP: gera um arquivo .rdp. Windows abre no mstsc; Mac abre no "Windows App".
-    openRdp: async ({ host, port, user, fullscreen = true, multimon = false, name }) => {
+    openRdp: async (opts) => {
+      const { host, port, user, name } = opts;
       if (!HOST_RE.test(host || '')) return fail('Host inválido');
       if (!USER_RE.test(user || '')) return fail('Usuário inválido');
-      const lines = [
-        `full address:s:${host}${port ? ':' + port : ''}`, `screen mode id:i:${fullscreen ? 2 : 1}`, `use multimon:i:${multimon ? 1 : 0}`,
-        'prompt for credentials:i:1', 'redirectclipboard:i:1', 'audiomode:i:0', 'authentication level:i:2',
-      ];
-      if (user) lines.push(`username:s:${user}`);
+      if (opts.gateway && !HOST_RE.test(opts.gateway)) return fail('Gateway inválido');
+      if (!opts.resolution) opts = { ...opts, resolution: opts.fullscreen === false ? 'fit' : 'full' }; // formato antigo
+      const fileText = window.StellmaRdp.buildRdpFile(opts);
       const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
       if (mobile || (embedded && platform !== 'win32')) {
-        const uri = rdpUri({ host, port, user }, 'A');
+        const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
         openUri(uri);
         const variants = [
           ['Opção A', rdpUri({ host, port, user }, 'A')],
@@ -113,10 +113,10 @@
           ['Opção C', rdpUri({ host, port, user }, 'C')],
           ...(user ? [['Opção D (sem usuário)', rdpUri({ host, port }, 'A', 'none')]] : []),
         ];
-        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: 'Se não abrir ou não conectar, toque nas opções A, B, C e D abaixo e me diga qual funcionou. Ou copie o endereço e adicione no Windows App em + > Adicionar PC.' });
+        return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), uriLabel: 'Abrir no Windows App', hint: (platform === 'ios' ? 'Para abrir sempre na horizontal: no Windows App, Ajustes > Tela > Orientação > Travar em Paisagem. ' : '') + 'Se não abrir ou não conectar, use as opções abaixo ou copie o endereço.' });
       }
       if (embedded) { await copy(`mstsc /v:${host}${port ? ':' + port : ''}`); return ok({ hint: 'Comando copiado: cole em Executar (Win+R) ou no cmd para conectar.' }); }
-      download(file, lines.join('\r\n') + '\r\n', 'application/x-rdp');
+      download(file, fileText, 'application/x-rdp');
       return ok({ hint: platform === 'darwin'
         ? `Baixado ${file}. Abra o arquivo: ele abre no "Windows App" (instale pela App Store se ainda não tiver).`
         : `Baixado ${file}. Clique no arquivo baixado para conectar pela Área de Trabalho Remota.` });

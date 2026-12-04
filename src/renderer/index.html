@@ -47,110 +47,121 @@
     <section id="view-conn" class="view">
       <h1>Conexões remotas</h1>
       <div class="toolbar">
-        <button type="button" class="primary" id="newConnBtn">+ Nova conexão</button>
+        <button type="button" class="primary" id="newGroupBtn">+ Novo grupo</button>
+        <button type="button" id="newServerBtn">+ Servidor sem grupo</button>
         <button type="button" id="newCredBtn">+ Nova credencial</button>
         <button type="button" id="lockBtn" hidden>Bloquear senhas</button>
       </div>
-
-      <!-- formulário de conexão -->
-      <form id="connForm" class="card form" hidden>
-        <div class="seg" role="tablist">
-          <label><input type="radio" name="mode" value="single" checked> Conexão individual</label>
-          <label><input type="radio" name="mode" value="batch"> Grupo de conexões</label>
-        </div>
-        <input type="hidden" name="id">
-        <div class="row only-single">
-          <label>Nome<input name="name" placeholder="Servidor do escritório"></label>
-          <label>Tipo
-            <select name="type"><option value="rdp">RDP (Área de Trabalho Remota)</option><option value="ssh">SSH</option><option value="vnc">VNC / Compartilhamento de Tela</option></select>
-          </label>
-        </div>
-        <div class="row only-single">
-          <label>Host / IP<input name="host" placeholder="192.168.0.10"></label>
-          <label class="narrow">Porta<input name="port" placeholder="padrão" inputmode="numeric"></label>
-        </div>
-        <div class="row only-single">
-          <label>Grupo<select name="groupId"></select></label>
-          <label>Credencial<select name="credentialId"></select></label>
-        </div>
-        <div class="row only-single" id="manualUserRow" hidden>
-          <label>Usuário (sem cadastrar credencial)<input name="user" placeholder="DOMINIO\usuario"></label>
-        </div>
-        <div class="row only-single" id="newGroupRow" hidden>
-          <label>Nome do novo grupo<input name="newGroupName" placeholder="Filial Centro"></label>
-        </div>
-
-        <div class="row only-batch">
-          <label>Nome do grupo<input name="groupName" placeholder="Filial Centro"></label>
-          <label>Tipo
-            <select name="batchType"><option value="rdp">RDP</option><option value="ssh">SSH</option><option value="vnc">VNC</option></select>
-          </label>
-        </div>
-        <div class="row only-batch">
-          <label>Credencial do grupo (todas as conexões usam)<select name="groupCredentialId"></select></label>
-        </div>
-        <div class="row only-batch">
-          <label>Conexões do grupo, uma por linha: <code>nome; host[:porta]</code> ou só o host
-            <textarea name="batchList" rows="5" placeholder="Caixa 01; 10.0.1.11&#10;Caixa 02; 10.0.1.12&#10;10.0.1.20:3390"></textarea>
-          </label>
-        </div>
-
-        <div class="row only-single">
-          <label class="check"><input type="checkbox" name="fullscreen" checked> Tela cheia (RDP)</label>
-          <label class="check"><input type="checkbox" name="multimon"> Vários monitores (RDP)</label>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary" id="saveConnBtn">Salvar</button>
-          <button type="button" id="connectNowBtn" class="only-single">Conectar sem salvar</button>
-          <button type="button" class="ghost" id="cancelConnBtn">Cancelar</button>
-        </div>
-        <p class="hint" id="connHint"></p>
-      </form>
-
-      <!-- formulário de credencial -->
-      <form id="credForm" class="card form" hidden>
-        <input type="hidden" name="id">
-        <div class="row">
-          <label>Nome da credencial<input name="name" required placeholder="Admin da Filial"></label>
-          <label>Uso
-            <select name="scope"><option value="individual">Individual (uma conexão)</option><option value="group">De grupo (várias conexões)</option></select>
-          </label>
-        </div>
-        <div class="row">
-          <label>Usuário<input name="user" required placeholder="usuario"></label>
-          <label>Domínio (opcional)<input name="domain" placeholder="EMPRESA"></label>
-        </div>
-        <div class="row">
-          <label>Senha (opcional, guardada criptografada neste aparelho)<input name="password" type="password" autocomplete="new-password" placeholder="deixe em branco para não guardar"></label>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary">Salvar credencial</button>
-          <button type="button" class="ghost" id="cancelCredBtn">Cancelar</button>
-        </div>
-      </form>
-
-      <!-- senha mestra -->
-      <form id="vaultForm" class="card form vault" hidden>
-        <p id="vaultMsg"></p>
-        <div class="row">
-          <label>Senha mestra<input name="master" type="password" autocomplete="current-password"></label>
-          <label id="vaultConfirmRow">Repita a senha mestra<input name="confirm" type="password" autocomplete="new-password"></label>
-        </div>
-        <div class="actions">
-          <button type="submit" class="primary">Continuar</button>
-          <button type="button" class="ghost" id="cancelVaultBtn">Cancelar</button>
-        </div>
-      </form>
-
-      <p class="hint" id="listHint"></p>
-      <div id="connList" class="list"></div>
+      <div class="searchbar"><input id="treeSearch" type="search" placeholder="Buscar servidor, IP ou grupo" autocomplete="off"></div>
+      <div id="listHint" class="hint"></div>
+      <div id="tree" class="tree" role="tree"></div>
 
       <h2>Credenciais</h2>
       <div id="credList" class="list"></div>
-
       <div class="actions small">
         <button type="button" id="exportConns">Exportar tudo</button>
         <label class="filebtn">Importar<input type="file" id="importConns" accept=".json" hidden></label>
+      </div>
+
+      <!-- painel lateral (no iPhone, tela cheia) -->
+      <div id="sheet" class="sheet" hidden>
+        <div class="sheet-panel">
+          <!-- servidor -->
+          <form id="serverForm" class="form" hidden>
+            <div class="sheet-head"><h2 id="serverTitle">Servidor</h2><button type="button" class="ghost closeSheet" aria-label="Fechar">✕</button></div>
+            <input type="hidden" name="id">
+            <div class="row">
+              <label>Descrição<input name="name" placeholder="ADDDS01"></label>
+              <label>Grupo<select name="groupId"></select></label>
+            </div>
+            <div class="row">
+              <label>IP / host de conexão<input name="host" placeholder="10.1.2.1" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+              <label class="narrow">Porta<input name="port" placeholder="3389" inputmode="numeric"></label>
+              <label class="narrow">Protocolo<select name="type"><option value="rdp">RDP</option><option value="ssh">SSH</option><option value="vnc">VNC</option></select></label>
+            </div>
+            <div class="row">
+              <label>Credencial<select name="credentialId"></select></label>
+            </div>
+            <div class="row" id="manualUserRow" hidden>
+              <label>Usuário (sem cadastrar)<input name="user" placeholder="DOMINIO\usuario" autocapitalize="off"></label>
+            </div>
+            <fieldset class="rdp-only">
+              <legend>Tela</legend>
+              <div class="row">
+                <label>Resolução<select name="resolution"></select></label>
+                <label class="check"><input type="checkbox" name="multimon"> Usar todos os monitores</label>
+              </div>
+            </fieldset>
+            <fieldset class="rdp-only">
+              <legend>Recursos locais</legend>
+              <div class="row">
+                <label>Som<select name="audio"><option value="local">Tocar neste aparelho</option><option value="remote">Tocar no servidor</option><option value="off">Não tocar</option></select></label>
+              </div>
+              <div class="row checks">
+                <label class="check"><input type="checkbox" name="clipboard"> Área de transferência</label>
+                <label class="check"><input type="checkbox" name="drives"> Unidades / discos locais</label>
+                <label class="check"><input type="checkbox" name="printers"> Impressoras</label>
+              </div>
+            </fieldset>
+            <fieldset class="rdp-only">
+              <legend>Avançado</legend>
+              <div class="row">
+                <label>Gateway de Área de Trabalho Remota (opcional)<input name="gateway" placeholder="rdgw.empresa.com.br" autocapitalize="off"></label>
+              </div>
+              <div class="row checks">
+                <label class="check"><input type="checkbox" name="admin"> Sessão administrativa (console)</label>
+                <label class="check"><input type="checkbox" name="reconnect"> Reconectar automaticamente</label>
+              </div>
+              <p class="hint">No iPhone o link só leva endereço, usuário, som e gateway. As outras opções valem no Windows e no Mac (arquivo .rdp).</p>
+            </fieldset>
+            <div class="actions sheet-actions">
+              <button type="submit" class="primary">Salvar</button>
+              <button type="button" id="connectFromForm">Salvar e conectar</button>
+              <button type="button" class="ghost" id="dupServer">Duplicar</button>
+            </div>
+            <p class="hint" id="connHint"></p>
+          </form>
+
+          <!-- grupo -->
+          <form id="groupForm" class="form" hidden>
+            <div class="sheet-head"><h2 id="groupTitle">Grupo</h2><button type="button" class="ghost closeSheet" aria-label="Fechar">✕</button></div>
+            <input type="hidden" name="id">
+            <div class="row"><label>Nome do grupo<input name="name" required placeholder="Grupo GTO"></label></div>
+            <div class="row"><label>Dentro de<select name="parentId"></select></label></div>
+            <div class="row"><label>Credencial padrão do grupo<select name="credentialId"></select></label></div>
+            <p class="hint">Servidores novos neste grupo já vêm com essa credencial. Em cada servidor dá para trocar por outra.</p>
+            <div class="actions sheet-actions"><button type="submit" class="primary">Salvar grupo</button></div>
+          </form>
+
+          <!-- credencial -->
+          <form id="credForm" class="form" hidden>
+            <div class="sheet-head"><h2>Credencial</h2><button type="button" class="ghost closeSheet" aria-label="Fechar">✕</button></div>
+            <input type="hidden" name="id">
+            <div class="row">
+              <label>Nome da credencial<input name="name" required placeholder="Admin GTO"></label>
+              <label>Uso<select name="scope"><option value="individual">Individual</option><option value="group">De grupo</option></select></label>
+            </div>
+            <div class="row">
+              <label>Usuário<input name="user" required placeholder="usuario" autocapitalize="off"></label>
+              <label>Domínio (opcional)<input name="domain" placeholder="EMPRESA" autocapitalize="off"></label>
+            </div>
+            <div class="row">
+              <label>Senha (opcional, guardada criptografada neste aparelho)<input name="password" type="password" autocomplete="new-password" placeholder="deixe em branco para não guardar"></label>
+            </div>
+            <div class="actions sheet-actions"><button type="submit" class="primary">Salvar credencial</button></div>
+          </form>
+
+          <!-- senha mestra -->
+          <form id="vaultForm" class="form" hidden>
+            <div class="sheet-head"><h2>Senha mestra</h2><button type="button" class="ghost closeSheet" aria-label="Fechar">✕</button></div>
+            <p id="vaultMsg"></p>
+            <div class="row">
+              <label>Senha mestra<input name="master" type="password" autocomplete="current-password"></label>
+              <label id="vaultConfirmRow">Repita a senha mestra<input name="confirm" type="password" autocomplete="new-password"></label>
+            </div>
+            <div class="actions sheet-actions"><button type="submit" class="primary">Continuar</button></div>
+          </form>
+        </div>
       </div>
     </section>
 
@@ -220,6 +231,7 @@
   </main>
 
   <div id="toast" class="toast" hidden></div>
+  <script src="rdp-options.js"></script>
   <script src="web-api.js"></script>
   <script src="commands.js"></script>
   <script src="app.js"></script>
