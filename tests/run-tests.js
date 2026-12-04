@@ -238,7 +238,7 @@ async function rotateIfAsked(p) {
     const ver = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'version.json'), 'utf8')).v;
     ok(await p.evaluate((v) => window.STELLMA_VERSION === v, ver) && (await p.textContent('#appVersion')) === 'v' + ver, 'mostra a versão publicada (' + ver + ')');
     ok(!p.url().includes('?v='), 'versão em dia: não recarrega');
-    ok(manifest.name === 'StellMa' && (await p.title()) === 'StellMa' && (await p.textContent('.app-name')) === 'StellMa' && manifest.display === 'standalone', 'nome StellMa no título, na marca e na Tela de Início');
+    ok(manifest.name === 'Stellma' && (await p.title()) === 'Stellma' && (await p.textContent('.app-name')) === 'Stellma' && manifest.display === 'standalone', 'nome Stellma no título, na marca e na Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
     ok(await p.evaluate(async () => { const r = await fetch('stellma-conectar.shortcut'); const b = new Uint8Array(await r.arrayBuffer()); return r.ok && String.fromCharCode(...b.slice(0, 4)) === 'AEA1'; }), 'atalho assinado publicado no site');
