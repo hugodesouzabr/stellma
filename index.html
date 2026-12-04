@@ -765,7 +765,9 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 // orientação, então o Stellma pede para girar o celular antes de abrir (e abre sozinho ao girar).
 const portrait = () => window.matchMedia('(orientation: portrait)').matches;
 let rotatePending = null;
-function needsRotate(c) { return WEB && api.platform === 'ios' && (c.type || 'rdp') === 'rdp' && portrait(); }
+// Desligado a pedido: o Hugo não quer o aviso de girar. Fica aqui caso queira religar.
+const ASK_ROTATE = false;
+function needsRotate(c) { return ASK_ROTATE && WEB && api.platform === 'ios' && (c.type || 'rdp') === 'rdp' && portrait(); }
 function updateRotate() {
   if (!rotatePending) return;
   const land = !portrait();
