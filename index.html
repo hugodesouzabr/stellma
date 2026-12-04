@@ -502,6 +502,19 @@ body.sheet-open { overflow: hidden; }
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // iPhone: se o Windows App não estiver instalado, o link rdp:// não sai da página; aí abre a App Store nele.
+  const APP_STORE_WINDOWS_APP = 'itms-apps://apps.apple.com/app/id714464092';
+  function storeFallback(ms = 2500) {
+    let left = false;
+    const leave = () => { left = true; };
+    const vis = () => { if (document.hidden) left = true; };
+    window.addEventListener('pagehide', leave, { once: true }); window.addEventListener('blur', leave, { once: true });
+    document.addEventListener('visibilitychange', vis);
+    setTimeout(() => {
+      window.removeEventListener('pagehide', leave); window.removeEventListener('blur', leave); document.removeEventListener('visibilitychange', vis);
+      if (!left && !document.hidden) openUri(APP_STORE_WINDOWS_APP);
+    }, ms);
+  }
   // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
   const SAVED = 'stellma.savedInApp';
   function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
@@ -549,7 +562,7 @@ body.sheet-open { overflow: hidden; }
 
   const LS = 'stellma.connections';
   window.stellma = {
-    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri,
+    mode: 'web', platform, embedded, mobile, canDownload: !embedded, canFetch: !embedded, copy, download, rdpUri, markSaved, openUri, appStoreUrl: APP_STORE_WINDOWS_APP,
 
     info: async () => ok({
       platform, platformName, release: '', arch: navigator.userAgentData?.platform ? '' : '',
@@ -589,6 +602,7 @@ body.sheet-open { overflow: hidden; }
             hint: 'Toque em "Baixar" no aviso do Safari. Depois abra o app Arquivos › Transferências e toque no arquivo: ele abre no Windows App.' });
         }
         openUri(uri);
+        if (platform === 'ios' && !embedded) storeFallback();
         const variants = [];
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
       }
@@ -842,7 +856,7 @@ function appSaveActions(c, box, r) {
   if (r.fileMode) {
     box.textContent = 'Para abrir na horizontal, o servidor é salvo no Windows App (uma vez só):';
     const steps = document.createElement('ol'); steps.className = 'steps';
-    for (const t of ['Se o Safari não perguntar sozinho, toque em "Baixar para o Windows App" e depois em "Baixar".', 'Toque em "Abrir o app Arquivos" e vá em Transferências.', 'Toque em ' + r.rdpFile.name + ': o Windows App abre e salva o servidor.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
+    for (const t of ['Se o Safari não perguntar sozinho, toque em "Baixar para o Windows App" e depois em "Baixar".', 'Toque em "Abrir o app Arquivos" e vá em Transferências.', 'Toque em ' + r.rdpFile.name + ', depois no botão de compartilhar e em "Windows App" (o iPhone exige esse toque).']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
     box.appendChild(steps);
     const files = document.createElement('a'); files.className = 'button primary open-files'; files.href = 'shareddocuments://'; files.textContent = 'Abrir o app Arquivos'; wrap.appendChild(files);
     wrap.prepend(files);
@@ -854,6 +868,7 @@ function appSaveActions(c, box, r) {
   }
   btn('via-link', 'Abrir por link (sem salvar)', () => openConnection({ ...c, viaLink: true }, box));
   if (r.address) btn('copy-addr', 'Copiar endereço', () => copyText(r.address));
+  if (r.fileMode && api.appStoreUrl) { const st = document.createElement('a'); st.className = 'button store'; st.href = api.appStoreUrl; st.textContent = 'Não tenho o Windows App (App Store)'; wrap.appendChild(st); }
   box.appendChild(wrap);
   const tip = document.createElement('p'); tip.className = 'hint';
   tip.textContent = 'Dica: deixe ligado "Sempre importar arquivos RDP" nos Ajustes do Windows App.';
