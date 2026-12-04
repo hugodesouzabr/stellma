@@ -177,6 +177,7 @@ body.sheet-open { overflow: hidden; }
 @keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
 @media (orientation: landscape) { .phone { animation: none; transform: rotate(-90deg); border-color: var(--ok); } .phone span { background: var(--ok); } }
+.steps { margin: 10px 0 0; padding-left: 20px; color: var(--text, inherit); font-size: 14px; line-height: 1.5; }
 
 </style>
 </head>
@@ -501,6 +502,11 @@ body.sheet-open { overflow: hidden; }
   const ok = (x = {}) => ({ ok: true, ...x });
   const fail = (error) => ({ ok: false, error });
 
+  // Servidores já entregues ao Windows App neste aparelho (chave = conteúdo do .rdp, então mudar opção pede salvar de novo)
+  const SAVED = 'stellma.savedInApp';
+  function savedKey(text) { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); }
+  function savedInApp() { try { return JSON.parse(localStorage.getItem(SAVED) || '[]'); } catch { return []; } }
+  function markSaved(k) { try { const l = savedInApp().filter((x) => x !== k); l.push(k); localStorage.setItem(SAVED, JSON.stringify(l.slice(-500))); } catch {} }
   function download(name, text, type = 'application/octet-stream') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type }));
@@ -569,6 +575,20 @@ body.sheet-open { overflow: hidden; }
       const file = `${(name || host).replace(/[^A-Za-z0-9._-]+/g, '_')}.rdp`;
       if (mobile || (embedded && platform !== 'win32')) {
         const uri = rdpUri({ host, port, user }, 'A', 'split', window.StellmaRdp.uriExtras(opts));
+        // iPhone/iPad: o servidor é salvo no Windows App por um arquivo .rdp (PC salvo abre na horizontal).
+        // Na primeira vez (ou se as opções mudarem) o próprio Conectar baixa o arquivo; depois só lembra de abrir pelo app.
+        if (platform === 'ios' && !embedded && !opts.viaLink) {
+          const key = savedKey(fileText);
+          const pc = (name || host);
+          if (!opts.resave && savedInApp().includes(key)) {
+            return ok({ savedInApp: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
+              hint: `"${pc}" já está salvo no Windows App. Abra o Windows App e toque nele (abre na horizontal).` });
+          }
+          download(file, fileText);
+          markSaved(key);
+          return ok({ fileMode: true, uri, rdpFile: { name: file, text: fileText }, pcName: pc, address: host + (port ? ':' + port : ''),
+            hint: 'Toque em "Baixar" no aviso do Safari e depois no arquivo baixado: ele abre no Windows App e fica salvo lá.' });
+        }
         openUri(uri);
         const variants = [];
         return ok({ uri, variants, copyHost: host + (port ? ':' + port : ''), rdpFile: { name: file, text: fileText }, uriLabel: 'Abrir no Windows App', hint: 'Se o app não abrir, toque no botão abaixo ou copie o endereço.' });
@@ -799,6 +819,7 @@ async function openConnection(c, box) {
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
+  if (r.fileMode || r.savedInApp) { appSaveActions(c, box, r); return r; }
   if (r.uri) {
     const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
     const a = document.createElement('a'); a.className = 'button primary'; a.href = r.uri; a.textContent = r.uriLabel || 'Abrir app'; if (api.embedded) { a.target = '_blank'; a.rel = 'noopener'; }
@@ -809,20 +830,30 @@ async function openConnection(c, box) {
       if (uri === r.uri) continue;
       const v = document.createElement('a'); v.className = 'button'; v.href = uri; v.textContent = label; if (api.embedded) { v.target = '_blank'; v.rel = 'noopener'; } wrap.appendChild(v);
     }
-    if (r.rdpFile && api.canDownload) {
-      const f = document.createElement('button'); f.type = 'button'; f.className = 'save-rdp'; f.textContent = 'Baixar para o Windows App';
-      f.onclick = () => { api.download(r.rdpFile.name, r.rdpFile.text); box.querySelector('.save-rdp-help')?.removeAttribute('hidden'); };
-      wrap.appendChild(f);
-    }
     if (r.copyHost) { const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Copiar endereço'; c.onclick = () => copyText(r.copyHost); wrap.appendChild(c); }
     box.appendChild(wrap);
-    if (r.rdpFile && api.canDownload) {
-      const h = document.createElement('p'); h.className = 'hint save-rdp-help'; h.hidden = true;
-      h.textContent = 'Toque em Baixar. Depois abra o app Arquivos › Transferências e toque no arquivo .rdp: ele abre no Windows App. Com "Sempre importar arquivos RDP" ligado nos Ajustes do Windows App, o servidor fica salvo lá.';
-      box.appendChild(h);
-    }
   }
   return r;
+}
+
+// iPhone: servidor salvo no Windows App por arquivo .rdp
+function appSaveActions(c, box, r) {
+  const wrap = document.createElement('div'); wrap.className = 'actions'; wrap.style.marginTop = '10px';
+  const btn = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; wrap.appendChild(x); return x; };
+  if (r.fileMode) {
+    const steps = document.createElement('ol'); steps.className = 'steps';
+    for (const t of ['Toque em "Baixar" no aviso do Safari.', 'Toque no ícone de download (seta) na barra do Safari e no arquivo ' + r.rdpFile.name + '.', 'O Windows App abre e o servidor fica salvo. Das próximas vezes, é só abrir por lá.']) { const li = document.createElement('li'); li.textContent = t; steps.appendChild(li); }
+    box.appendChild(steps);
+    btn('primary save-again', 'Baixar de novo', () => { api.download(r.rdpFile.name, r.rdpFile.text); });
+  } else {
+    btn('primary save-again', 'Salvar de novo no Windows App', () => openConnection({ ...c, resave: true }, box));
+  }
+  btn('via-link', 'Abrir por link (sem salvar)', () => openConnection({ ...c, viaLink: true }, box));
+  if (r.address) btn('copy-addr', 'Copiar endereço', () => copyText(r.address));
+  box.appendChild(wrap);
+  const tip = document.createElement('p'); tip.className = 'hint';
+  tip.textContent = 'Dica: deixe ligado "Sempre importar arquivos RDP" nos Ajustes do Windows App.';
+  box.appendChild(tip);
 }
 
 // ---------- comandos ----------
