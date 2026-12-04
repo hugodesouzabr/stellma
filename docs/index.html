@@ -7,9 +7,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="StellMa">
+  <meta name="apple-mobile-web-app-title" content="Stellma">
   
-  <title>StellMa</title>
+  <title>Stellma</title>
+  <script>window.STELLMA_VERSION = "78f18a0";
+(function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+  if (!j || !j.v || j.v === window.STELLMA_VERSION) return; var k = 'stellma.reloadedFor';
+  try { if (sessionStorage.getItem(k) === j.v) return; sessionStorage.setItem(k, j.v); } catch (e) { return; }
+  location.replace(location.pathname + '?v=' + j.v + location.hash);
+}).catch(function () {}); } catch (e) {} })();</script>
   <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "https://www.icloud.com/shortcuts/7ce7c8e790cd45d1ae82c741d3d053cc" };</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
@@ -189,6 +195,8 @@ body.sheet-open { overflow: hidden; }
 .rotate-card p { margin: 0; color: var(--muted); }
 .rotate-card b { color: var(--text); font-size: 17px; }
 .rotate-card button { width: 100%; min-height: 46px; }
+/* Em pé: a tela já aparece deitada (girada 90°), o que obriga a virar o celular */
+@media (orientation: portrait) { .rotate-card { transform: rotate(90deg); width: min(80vh, 520px); max-width: none; } }
 .phone { width: 64px; height: 108px; border: 4px solid var(--accent2); border-radius: 14px; position: relative; animation: spin 2.2s ease-in-out infinite; margin: 0 0 8px; }
 .phone span { position: absolute; bottom: 6px; left: 50%; width: 18px; height: 4px; margin-left: -9px; border-radius: 2px; background: var(--accent2); }
 @keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
@@ -352,7 +360,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="logo" data-icon="logo" data-icon-size="34"></span><div><span class="app-name">StellMa</span><small>Monitoramento e Ferramentas de TI</small></div></div>
+    <div class="brand"><span class="logo" data-icon="logo" data-icon-size="34"></span><div><span class="app-name">Stellma</span><small>Monitoramento e Ferramentas de TI</small></div></div>
     <nav>
       <button data-view="home" data-icon="home" class="active">Home</button>
       <button data-view="conn" data-icon="servers">Servidores &amp; Equipamentos</button>
@@ -366,7 +374,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
       <hr>
       <button type="button" data-icon="ticket" class="soon" disabled>Chamados <span class="tag">Em breve</span></button>
     </nav>
-    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">StellMa</span> <span id="osBadge" class="muted">…</span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
+    <div class="side-foot"><div><span class="logo" data-icon="logo" data-icon-size="18"></span> <span class="app-name">Stellma</span> <span id="osBadge" class="muted">…</span> <span id="appVersion" class="muted"></span></div><div><span class="dot" id="netDot"></span> <span id="netState">Conectado</span></div></div>
   </aside>
 
   <main>
@@ -382,7 +390,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
         <div class="home-main">
           <div class="card banner">
             <div class="banner-text">
-              <h2 class="banner-title">Bem-vindo ao <span class="app-name">StellMa</span></h2>
+              <h2 class="banner-title">Bem-vindo ao <span class="app-name">Stellma</span></h2>
               <p>Monitore, diagnostique e gerencie sua infraestrutura de forma simples e eficiente.</p>
               <div class="kpis">
                 <button type="button" class="kpi ok" data-goto="conn" data-icon="ok" data-icon-size="26"><b id="kpiOnline">0</b><small>Servidores Online</small></button>
@@ -664,11 +672,10 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
   <div id="rotate" class="rotate" hidden role="dialog" aria-labelledby="rotateTitle">
     <div class="rotate-card">
       <div class="phone" aria-hidden="true"><span></span></div>
-      <h2 id="rotateTitle">Gire o celular</h2>
+      <h2 id="rotateTitle">Vire o celular</h2>
       <p><b id="rotateName"></b></p>
       <p id="rotateMsg"></p>
       <button type="button" class="primary" id="rotateGo" hidden>Conectar agora</button>
-      <button type="button" class="ghost" id="rotateAnyway">Abrir na vertical mesmo</button>
       <button type="button" class="ghost" id="rotateCancel">Cancelar</button>
     </div>
   </div>
@@ -1418,6 +1425,7 @@ window.STELLMA_COMMANDS.other = window.STELLMA_COMMANDS.win32;
 // Interface do app. Mesma UI para a versão web (navegador) e para o app desktop opcional.
 const api = window.stellma;
 const WEB = api.mode === 'web';
+if (window.STELLMA_VERSION && document.getElementById('appVersion')) document.getElementById('appVersion').textContent = 'v' + window.STELLMA_VERSION;
 // Nome do app vem do package.json (build web substitui __APP_NAME__; no desktop vem do preload)
 const APP_NAME = api.appName || (document.title.includes('__APP_NAME__') ? 'App' : document.title);
 document.title = APP_NAME; document.querySelectorAll('.app-name').forEach((e) => { e.textContent = APP_NAME; });
@@ -1533,18 +1541,26 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 // ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
-// iPhone: o Windows App abre a sessão na orientação em que o celular está. O link não tem parâmetro de
-// orientação, então o Stellma pede para girar o celular antes de abrir (e abre sozinho ao girar).
+// iPhone: o Windows App guarda a orientação da PRIMEIRA conexão de cada servidor (descoberta do Hugo,
+// 2026-12-04): se ela for feita com o celular na horizontal, as próximas já abrem na horizontal.
+// Então, só na primeira conexão de cada servidor e só se o celular estiver em pé, o Stellma pede para
+// virar e abre sozinho quando virar. Depois disso nunca mais pede.
 const portrait = () => window.matchMedia('(orientation: portrait)').matches;
 let rotatePending = null;
-// Desligado a pedido: o Hugo não quer o aviso de girar. Fica aqui caso queira religar.
-const ASK_ROTATE = false;
-function needsRotate(c) { return ASK_ROTATE && WEB && api.platform === 'ios' && (c.type || 'rdp') === 'rdp' && portrait(); }
+const LAND_KEY = 'stellma.landscapeDone';
+const landKey = (c) => `${(c.host || '').toLowerCase()}:${c.port || 3389}`;
+function landList() { try { return JSON.parse(localStorage.getItem(LAND_KEY) || '[]'); } catch { return []; } }
+function landDone(c) { return landList().includes(landKey(c)); }
+function markLand(c) { try { const l = landList().filter((k) => k !== landKey(c)); l.push(landKey(c)); localStorage.setItem(LAND_KEY, JSON.stringify(l.slice(-500))); } catch {} }
+function needsRotate(c) {
+  return WEB && api.platform === 'ios' && !api.embedded && (c.type || 'rdp') === 'rdp' && !c.noShortcut && !c.viaLink
+    && api.shortcut && api.shortcut.ready() && !landDone(c) && portrait();
+}
 function updateRotate() {
   if (!rotatePending) return;
   const land = !portrait();
   $('#rotateGo').hidden = !land;
-  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Coloque o celular na horizontal para conectar.';
+  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Vire o celular para conectar. Abre sozinho.';
   if (land && !rotatePending.fired) { rotatePending.fired = true; const p = rotatePending; setTimeout(() => { if (rotatePending === p) finishRotate(); }, 350); }
 }
 function finishRotate() {
@@ -1555,7 +1571,6 @@ function finishRotate() {
 window.matchMedia('(orientation: portrait)').addEventListener('change', updateRotate);
 window.addEventListener('orientationchange', () => setTimeout(updateRotate, 200));
 $('#rotateGo').onclick = finishRotate;
-$('#rotateAnyway').onclick = finishRotate;
 $('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
 
 // Windows: o Conectar faz a ativação sozinho quando falta (ou está desatualizada) e depois conecta.
@@ -1589,6 +1604,7 @@ async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (r?.ok && window.stellmaDashboard) window.stellmaDashboard.noteRecent(c);
+  if (r?.viaShortcut && !portrait()) markLand(c); // 1ª conexão feita na horizontal: as próximas já abrem certo
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
   if (r.file && api.canDownload) {
@@ -1621,7 +1637,7 @@ function shortcutActions(c, box, r) {
   const add = (el) => { wrap.appendChild(el); return el; };
   const b = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; return add(x); };
   const a = (cls, label, href) => { const x = document.createElement('a'); x.className = 'button ' + cls; x.textContent = label; x.href = href; return add(x); };
-  b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => openConnection(c, box));
+  b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => connect(c, box));
   if (api.shortcut.install) a('install-shortcut', 'Instalar o atalho', api.shortcut.install);
   if (!api.shortcut.install) b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
   a('store', 'Não tenho o Windows App (App Store)', api.appStoreUrl);
@@ -1649,7 +1665,7 @@ function appSaveActions(c, box, r) {
   }
   btn('via-link', 'Abrir por link (sem salvar)', () => openConnection({ ...c, viaLink: true }, box));
   if (r.address) btn('copy-addr', 'Copiar endereço', () => copyText(r.address));
-  if (api.shortcut) btn('use-shortcut', `Já tenho o atalho "${api.shortcut.name}"`, () => { api.shortcut.set(true); openConnection(c, box); });
+  if (api.shortcut) btn('use-shortcut', `Já tenho o atalho "${api.shortcut.name}"`, () => { api.shortcut.set(true); connect(c, box); });
   if (r.fileMode && api.appStoreUrl) { const st = document.createElement('a'); st.className = 'button store'; st.href = api.appStoreUrl; st.textContent = 'Não tenho o Windows App (App Store)'; wrap.appendChild(st); }
   box.appendChild(wrap);
   const tip = document.createElement('p'); tip.className = 'hint';
@@ -2481,7 +2497,7 @@ loadInfo();
   window.addEventListener('online', () => { renderOnline(); runPing(); });
   window.addEventListener('offline', renderOnline);
   if (!canFetch) {
-    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do StellMa direto no navegador para ver latência e velocidade.</p>';
+    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do Stellma direto no navegador para ver latência e velocidade.</p>';
     return;
   }
   $('#dashSpeedBtn').onclick = runSpeed;
@@ -2625,7 +2641,7 @@ loadInfo();
         const a = el('div', 'actions'); a.append(b); body.append(a, out);
         sync(); const h = setInterval(() => { if (!body.isConnected) return clearInterval(h); sync(); }, 250);
         body.append(el('p', 'hint', 'Medido com o servidor do Cloudflare mais perto de você. O histórico fica no Início.'));
-        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.')); }
+        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do Stellma direto.')); }
       },
       cmd(body) {
         body.append(el('p', 'hint', 'Só comandos de diagnóstico prontos, sem terminal livre. Copie e cole no Prompt de Comando, PowerShell ou Terminal' + (desktopOs === 'win32' && !api.mobile ? ', ou baixe o .bat que roda com dois cliques.' : '.')));
@@ -2673,7 +2689,7 @@ loadInfo();
       dns(body) {
         const { f } = form(body, 'Consultar', async (f, out) => {
           const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
-          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do StellMa direto.'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do Stellma direto.'; return; }
           out.textContent = 'Consultando…'; const t0 = performance.now();
           try {
             const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(h)}&type=${f.type.value}`, { headers: { accept: 'application/dns-json' }, cache: 'no-store' });
@@ -2701,7 +2717,7 @@ loadInfo();
           let u = String(f.url.value || '').trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
           let url; try { url = new URL(u); } catch { url = null; }
           if (!url || !HOST_RE.test(url.hostname.replace(/^\[|\]$/g, ''))) { out.textContent = 'Endereço inválido. Ex.: https://empresa.com.br'; return; }
-          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do Stellma direto.'; return; }
           out.textContent = 'Testando…';
           const once = async (mode) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 10000); const t0 = performance.now(); try { const r = await fetch(url.href, { mode, cache: 'no-store', redirect: 'follow', signal: c.signal }); return { r, ms: Math.round(performance.now() - t0) }; } finally { clearTimeout(tm); } };
           let res = null, status = null;

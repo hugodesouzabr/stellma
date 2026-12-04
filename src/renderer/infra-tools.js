@@ -130,7 +130,7 @@
         const a = el('div', 'actions'); a.append(b); body.append(a, out);
         sync(); const h = setInterval(() => { if (!body.isConnected) return clearInterval(h); sync(); }, 250);
         body.append(el('p', 'hint', 'Medido com o servidor do Cloudflare mais perto de você. O histórico fica no Início.'));
-        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.')); }
+        if (!canFetch) { b.disabled = true; out.append(el('p', 'hint', 'Neste link o navegador bloqueia o teste. Abra o site do Stellma direto.')); }
       },
       cmd(body) {
         body.append(el('p', 'hint', 'Só comandos de diagnóstico prontos, sem terminal livre. Copie e cole no Prompt de Comando, PowerShell ou Terminal' + (desktopOs === 'win32' && !api.mobile ? ', ou baixe o .bat que roda com dois cliques.' : '.')));
@@ -178,7 +178,7 @@
       dns(body) {
         const { f } = form(body, 'Consultar', async (f, out) => {
           const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
-          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do StellMa direto.'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia a consulta. Abra o site do Stellma direto.'; return; }
           out.textContent = 'Consultando…'; const t0 = performance.now();
           try {
             const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(h)}&type=${f.type.value}`, { headers: { accept: 'application/dns-json' }, cache: 'no-store' });
@@ -206,7 +206,7 @@
           let u = String(f.url.value || '').trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
           let url; try { url = new URL(u); } catch { url = null; }
           if (!url || !HOST_RE.test(url.hostname.replace(/^\[|\]$/g, ''))) { out.textContent = 'Endereço inválido. Ex.: https://empresa.com.br'; return; }
-          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do StellMa direto.'; return; }
+          if (!canFetch) { out.textContent = 'Neste link o navegador bloqueia o teste. Abra o site do Stellma direto.'; return; }
           out.textContent = 'Testando…';
           const once = async (mode) => { const c = new AbortController(); const tm = setTimeout(() => c.abort(), 10000); const t0 = performance.now(); try { const r = await fetch(url.href, { mode, cache: 'no-store', redirect: 'follow', signal: c.signal }); return { r, ms: Math.round(performance.now() - t0) }; } finally { clearTimeout(tm); } };
           let res = null, status = null;

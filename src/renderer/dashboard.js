@@ -166,7 +166,7 @@
   window.addEventListener('online', () => { renderOnline(); runPing(); });
   window.addEventListener('offline', renderOnline);
   if (!canFetch) {
-    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do StellMa direto no navegador para ver latência e velocidade.</p>';
+    $('#dashNet').innerHTML = '<p class="muted">Aqui dentro do link publicado o navegador bloqueia os testes de internet. Abra o site do Stellma direto no navegador para ver latência e velocidade.</p>';
     return;
   }
   $('#dashSpeedBtn').onclick = runSpeed;
