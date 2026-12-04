@@ -9,6 +9,7 @@ const { shell } = require('electron');
 const PLATFORM = process.platform; // 'win32' | 'darwin' | 'linux'
 const IS_WIN = PLATFORM === 'win32';
 const IS_MAC = PLATFORM === 'darwin';
+const mac = require('./mac'); // só usado no Mac
 
 // ---------- validação ----------
 const HOST_RE = /^[A-Za-z0-9._:\-\[\]]{1,253}$/;      // hostname, IPv4, IPv6, host:porta
@@ -56,17 +57,7 @@ async function openTerminal({ kind = 'default', command = '', cwd } = {}) {
     // cmd (padrão) — detached no Windows abre uma janela de console própria
     return detached('cmd.exe', command ? ['/k', command] : [], { cwd: dir });
   }
-  if (IS_MAC) {
-    const script = `cd ${shQuote(dir)}${command ? ' && ' + command : ''}`;
-    if (kind === 'iterm' && fs.existsSync('/Applications/iTerm.app')) {
-      return detached('osascript', ['-e',
-        `tell application "iTerm" to create window with default profile command "/bin/zsh -lc " & quoted form of ${asq(script + '; exec /bin/zsh -l')}`]);
-    }
-    return detached('osascript', [
-      '-e', `tell application "Terminal" to do script ${asq(script)}`,
-      '-e', 'tell application "Terminal" to activate',
-    ]);
-  }
+  if (IS_MAC) return mac.openTerminal({ kind, command, cwd: dir });
   // Linux (para desenvolvimento)
   const term = (await which('x-terminal-emulator')) || (await which('gnome-terminal')) || (await which('xterm'));
   if (!term) throw new Error('Nenhum terminal encontrado');
@@ -87,24 +78,16 @@ async function openRdp(opts) {
   const file = path.join(os.tmpdir(), `stellma-${host.replace(/[^A-Za-z0-9.-]/g, '_')}.rdp`);
   fs.writeFileSync(file, lines.join(''), 'utf8');
   if (IS_WIN) return detached('mstsc.exe', [file]);
-  if (IS_MAC) {
-    // tenta "Windows App" (novo nome), depois "Microsoft Remote Desktop", depois o app padrão para .rdp
-    for (const app of ['Windows App', 'Microsoft Remote Desktop']) {
-      if (fs.existsSync(`/Applications/${app}.app`)) return detached('open', ['-a', app, file]);
-    }
-    const err = await shell.openPath(file);
-    if (err) throw new Error('Instale o "Windows App" da Mac App Store para usar RDP no Mac.');
-    return { ok: true };
-  }
+  if (IS_MAC) return mac.openRdpFile(file, { openExternal: (u) => shell.openExternal(u) });
   const xf = await which('xfreerdp');
   if (xf) return detached(xf, [`/v:${host}${port ? ':' + port : ''}`, ...(user ? [`/u:${user}`] : [])]);
   throw new Error('Cliente RDP não encontrado');
 }
 
 // ---------- VNC / Compartilhamento de Tela ----------
-async function openVnc({ host, port }) {
-  checkHost(host); port = checkPort(port);
-  await shell.openExternal(`vnc://${host}${port ? ':' + port : ''}`); // Mac: Compartilhamento de Tela nativo
+async function openVnc({ host, port, user }) {
+  checkHost(host); checkUser(user); port = checkPort(port);
+  await shell.openExternal(IS_MAC ? mac.vncUrl({ host, port, user }) : `vnc://${host}${port ? ':' + port : ''}`); // Mac: Compartilhamento de Tela nativo
   return { ok: true };
 }
 
@@ -131,18 +114,7 @@ const SYSTEM_TOOLS = {
     sysinfo: ['msinfo32.exe', []],
     snip: ['url', 'ms-screenclip:'],
   },
-  darwin: {
-    taskmgr: ['open', ['-a', 'Activity Monitor']],
-    explorer: ['open', [os.homedir()]],
-    settings: ['open', ['-a', 'System Settings']],
-    console: ['open', ['-a', 'Console']],
-    diskutil: ['open', ['-a', 'Disk Utility']],
-    keychain: ['open', ['-a', 'Keychain Access']],
-    network: ['url', 'x-apple.systempreferences:com.apple.Network-Settings.extension'],
-    sysinfo: ['open', ['-a', 'System Information']],
-    screenshot: ['open', ['-a', 'Screenshot']],
-    sharing: ['open', ['-a', 'Screen Sharing']],
-  },
+  darwin: mac.TOOLS,
   linux: {
     explorer: ['xdg-open', [os.homedir()]],
   },
@@ -217,7 +189,9 @@ async function openClaudeCode({ cwd, kind }) {
   return openTerminal({ kind, cwd, command: 'claude' });
 }
 
+function checkHostPort(host, port) { checkHost(host); if (!checkPort(port)) throw new Error('Porta inválida'); }
+
 module.exports = {
-  PLATFORM, openTerminal, openRdp, openVnc, openSsh, openSystemTool, runCommand, killCommand,
+  PLATFORM, checkHostPort, openTerminal, openRdp, openVnc, openSsh, openSystemTool, runCommand, killCommand,
   networkCommand, systemInfo, openClaudeCode,
 };

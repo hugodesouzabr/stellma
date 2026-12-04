@@ -51,8 +51,29 @@
   }
   async function decrypt(sec) { return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(sec.iv) }, vaultKey, unb64(sec.data))); }
   let pendingVault = null;
-  function withVault(fn) {
+  // App desktop: a senha mestra pode ficar guardada pelo sistema (Mac: Keychain · Windows: cofre do Windows)
+  const KEYCHAIN = typeof api.secretGet === 'function';
+  const SECRET_KEY = 'vault-master';
+  async function openVault(master) {
+    vaultKey = await deriveKey(master, unb64(data.vault.salt));
+    try { if ((await decrypt(data.vault.check)) !== 'stellma-ok') throw 0; } catch { vaultKey = null; return false; }
+    for (const c of data.credentials) if (c.secret) { try { plain.set(c.id, await decrypt(c.secret)); } catch {} }
+    $('#lockBtn').hidden = false;
+    return true;
+  }
+  async function tryKeychain() {
+    if (!KEYCHAIN || !data.vault) return false;
+    try {
+      const r = await api.secretGet(SECRET_KEY);
+      if (!r || !r.ok || !r.value) return false;
+      if (await openVault(r.value)) return true;
+      await api.secretClear(SECRET_KEY); // senha mestra mudou: a guardada não serve mais
+    } catch {}
+    return false;
+  }
+  async function withVault(fn) {
     if (vaultKey) return fn();
+    if (await tryKeychain()) return fn();
     if (!window.crypto || !crypto.subtle) return toast('Este navegador não permite guardar senhas com segurança aqui.', true);
     pendingVault = fn;
     const f = $('#vaultForm'); f.reset();
@@ -61,6 +82,11 @@
       ? 'Crie uma senha mestra. Ela protege as senhas guardadas neste aparelho e não pode ser recuperada.'
       : 'Digite a senha mestra para usar as senhas guardadas.';
     $('#vaultConfirmRow').hidden = !creating;
+    if (KEYCHAIN && $('#vaultRememberRow')) {
+      $('#vaultRememberRow').hidden = false;
+      $('#vaultRememberLabel').textContent = api.platform === 'darwin' ? 'Lembrar a senha mestra neste Mac (Keychain)'
+        : api.platform === 'win32' ? 'Lembrar a senha mestra neste computador (cofre do Windows)' : 'Lembrar a senha mestra neste computador';
+    }
     pushPanel('vaultForm'); f.master.focus();
   }
   $('#vaultForm').addEventListener('submit', async (e) => {
@@ -75,18 +101,23 @@
         vaultKey = await deriveKey(master, salt);
         data.vault = { salt: b64(salt), check: await encrypt('stellma-ok') };
         await save();
-      } else {
-        vaultKey = await deriveKey(master, unb64(data.vault.salt));
-        try { if ((await decrypt(data.vault.check)) !== 'stellma-ok') throw 0; } catch { vaultKey = null; return toast('Senha mestra incorreta', true); }
-      }
+      } else if (!(await openVault(master))) return toast('Senha mestra incorreta', true);
     } catch (err) { vaultKey = null; return toast('Não foi possível abrir o cofre: ' + err.message, true); }
+    if (KEYCHAIN && f.remember) {
+      const r = await (f.remember.checked ? api.secretSet(SECRET_KEY, master) : api.secretClear(SECRET_KEY)).catch((e) => ({ ok: false, error: e.message }));
+      if (f.remember.checked) toast(r && r.ok ? (api.platform === 'darwin' ? 'Senha mestra guardada no Keychain do Mac' : 'Senha mestra guardada neste computador') : 'Não consegui guardar a senha mestra: ' + (r && r.error), !(r && r.ok));
+    }
     for (const c of data.credentials) if (c.secret) { try { plain.set(c.id, await decrypt(c.secret)); } catch {} }
     $('#lockBtn').hidden = false;
     const fn = pendingVault; pendingVault = null;
     stack.pop(); showTop();
     if (fn) fn();
   });
-  $('#lockBtn').onclick = () => { vaultKey = null; plain.clear(); $('#lockBtn').hidden = true; toast('Senhas bloqueadas'); };
+  $('#lockBtn').onclick = async () => {
+    vaultKey = null; plain.clear(); $('#lockBtn').hidden = true;
+    if (KEYCHAIN) { await api.secretClear(SECRET_KEY).catch(() => {}); toast('Senhas bloqueadas. A senha mestra foi esquecida neste computador.'); }
+    else toast('Senhas bloqueadas');
+  };
   function copyPassword(cred) {
     const go = () => { const p = plain.get(cred.id); if (p === undefined) return toast('Não foi possível ler a senha', true); copyText(p).then(() => toast('Senha copiada. Cole quando o app pedir.')); };
     if (vaultKey) go(); else withVault(go);
@@ -291,11 +322,38 @@
     }, 'ghost', title);
     return b;
   }
+  // ---------- testar porta (app desktop) ----------
+  const DEFAULT_PORT = { rdp: 3389, ssh: 22, vnc: 5900 };
+  const statusOf = new Map(); // id -> {open, ms, error}
+  function paintStatus(id) {
+    const st = statusOf.get(id); const dot = document.querySelector(`#tree .node.server[data-id="${CSS.escape(id)}"] .status`);
+    if (!dot) return;
+    dot.className = 'status' + (!st ? '' : st.wait ? ' wait' : st.open ? ' up' : ' down');
+    dot.title = !st ? 'Não testado' : st.wait ? 'Testando…' : st.open ? `Respondendo (${st.ms} ms)` : (st.error || 'Sem resposta');
+  }
+  async function testServer(s, quiet) {
+    const port = Number(s.port) || DEFAULT_PORT[s.type || 'rdp'] || 3389;
+    statusOf.set(s.id, { wait: true }); paintStatus(s.id);
+    let r; try { r = await api.checkPort({ host: s.host, port, timeout: 3000 }); } catch (e) { r = { ok: false, error: e.message }; }
+    const st = r && r.ok ? { open: r.open, ms: r.ms, error: r.error } : { open: false, error: (r && r.error) || 'Falhou' };
+    statusOf.set(s.id, st); paintStatus(s.id);
+    if (!quiet) toast(st.open ? `${s.name || s.host}: porta ${port} respondendo (${st.ms} ms)` : `${s.name || s.host}: porta ${port} sem resposta. ${st.error || ''}`, !st.open);
+    return st;
+  }
+  $('#checkAllBtn')?.addEventListener('click', async () => {
+    if (!api.checkPort) return;
+    const list = data.connections.slice(); let up = 0;
+    toast(`Testando ${list.length} servidores…`);
+    for (let i = 0; i < list.length; i += 8) up += (await Promise.all(list.slice(i, i + 8).map((s) => testServer(s, true)))).filter((x) => x.open).length;
+    toast(`${up} de ${list.length} servidores respondendo`, up < list.length);
+  });
+
   function serverRow(s, depth) {
     const cred = effectiveCred(s);
     const row = el('div', 'node server'); row.setAttribute('role', 'treeitem'); row.dataset.id = s.id;
     row.style.setProperty('--depth', depth);
     const main = el('div', 'node-main');
+    if (api.checkPort) main.append(el('span', 'status'));
     main.append(el('span', 'pill', (s.type || 'rdp').toUpperCase()));
     const meta = el('div', 'meta');
     meta.append(el('strong', '', s.name || s.host));
@@ -307,6 +365,7 @@
     const acts = el('div', 'node-actions');
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
+    if (api.checkPort) acts.append(btn('Testar', () => testServer(s), '', 'Testar se a porta responde'));
     acts.append(btn('Editar', () => openServer(s)));
     acts.append(removeBtn('✕', async () => { data.connections = data.connections.filter((x) => x.id !== s.id); await save(); }, 'Remover servidor'));
     row.append(main, acts);
@@ -355,6 +414,7 @@
     data.groups.filter((g) => !g.parentId || !groupById(g.parentId)).forEach((g) => { const nd = groupNode(g, 0, filter, q); if (nd) tree.append(nd); });
     const loose = data.connections.filter((c) => !c.groupId || !groupById(c.groupId)).filter(filter);
     if (loose.length) { tree.append(el('div', 'loose-title', 'Sem grupo')); loose.forEach((s) => tree.append(serverRow(s, 0))); }
+    for (const id of statusOf.keys()) paintStatus(id);
     if (!tree.children.length) tree.append(el('p', 'muted', q ? 'Nada encontrado.' : 'Nenhum grupo ainda. Toque em "+ Novo grupo" (ex.: Grupo GTO) e depois no + do grupo para adicionar servidores.'));
     renderCreds();
   }
@@ -391,6 +451,7 @@
   // ---------- exportar / importar ----------
   $('#exportConns')?.addEventListener('click', () => {
     const text = JSON.stringify(data, null, 2);
+    if (api.saveFile) { api.saveFile({ name: 'stellma-conexoes.json', text }).then((r) => { if (r && r.ok && r.path) toast('Exportado em ' + r.path + '. As senhas continuam criptografadas.'); }); return; }
     if (api.download) api.download('stellma-conexoes.json', text, 'application/json');
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = 'stellma-conexoes.json'; a.click(); }
     toast('Exportado. As senhas continuam criptografadas com a sua senha mestra.');

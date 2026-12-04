@@ -233,7 +233,7 @@ const TOOL_LABELS = {
   diskutil: 'Utilitário de Disco', keychain: 'Acesso às Chaves', screenshot: 'Captura de tela', sharing: 'Compartilhamento',
   remotedesktop: 'Área de Trabalho Remota (ativar)', windowsupdate: 'Windows Update', display: 'Tela / monitores', apps: 'Aplicativos instalados',
   about: 'Sobre este PC', bluetooth: 'Bluetooth', sound: 'Som', storage: 'Armazenamento', defender: 'Segurança do Windows', wifi: 'Redes Wi-Fi',
-  security: 'Privacidade e Segurança', softwareupdate: 'Atualização de Software', screensharing: 'Compartilhamento de Tela',
+  security: 'Privacidade e Segurança', remotelogin: 'Compartilhamento (SSH e Tela)', softwareupdate: 'Atualização de Software', screensharing: 'Compartilhamento de Tela',
 };
 function buildTools() {
   const box = $('#toolGrid'); box.innerHTML = '';

@@ -161,3 +161,11 @@ body.sheet-open { overflow: hidden; }
 @keyframes spin { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
 @media (orientation: landscape) { .phone { animation: none; transform: rotate(-90deg); border-color: var(--ok); } .phone span { background: var(--ok); } }
+
+/* teste de porta (app desktop) */
+.node .status { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: transparent; border: 1px solid var(--muted, #8a8fa3); }
+.node .status.up { background: #3ecf8e; border-color: #3ecf8e; }
+.node .status.down { background: #ef5b5b; border-color: #ef5b5b; }
+.node .status.wait { border-style: dashed; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#vaultRememberRow { margin: 10px 0; }
