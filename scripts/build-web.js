@@ -22,3 +22,10 @@ fs.writeFileSync(path.join(site, 'icon.svg'), icon);
 fs.writeFileSync(path.join(site, 'manifest.webmanifest'), JSON.stringify({ name: APP_NAME, short_name: APP_NAME, start_url: './', display: 'standalone', background_color: '#0f1117', theme_color: '#0f1117', icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] }, null, 2));
 fs.writeFileSync(path.join(site, 'index.html'), html.replace(`<title>${APP_NAME}</title>`, `<title>${APP_NAME}</title>\n  <link rel="manifest" href="manifest.webmanifest">\n  <link rel="icon" href="icon.svg">\n  <link rel="apple-touch-icon" href="apple-touch-icon.png">`));
 fs.writeFileSync(path.join(site, '.nojekyll'), '');
+// Atalho do iPhone "StellMa Conectar" (assinado no Mac): o site oferece instalar no primeiro Conectar
+const sc = path.join(__dirname, '..', 'shortcut', 'stellma-conectar.shortcut');
+if (fs.existsSync(sc)) {
+  fs.copyFileSync(sc, path.join(site, 'stellma-conectar.shortcut'));
+  const idx = path.join(site, 'index.html');
+  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<link rel="manifest"', '<script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "stellma-conectar.shortcut" };</script>\n  <link rel="manifest"'));
+}

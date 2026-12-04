@@ -135,7 +135,7 @@ function shortcutActions(c, box, r) {
   const a = (cls, label, href) => { const x = document.createElement('a'); x.className = 'button ' + cls; x.textContent = label; x.href = href; return add(x); };
   b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => openConnection(c, box));
   if (api.shortcut.install) a('install-shortcut', 'Instalar o atalho', api.shortcut.install);
-  b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
+  if (!api.shortcut.install) b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
   a('store', 'Não tenho o Windows App (App Store)', api.appStoreUrl);
   box.appendChild(wrap);
   box.hidden = false;

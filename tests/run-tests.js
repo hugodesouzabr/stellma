@@ -61,7 +61,7 @@ const CAPTURE = () => {
       window.__files.push(rec); window.__events.push({ kind: 'file', rec });
       fetch(a.href).then((r) => r.text()).then((t) => { rec.text = t; });
     }
-    if (a && /^(rdp|ssh|vnc|ms-|x-apple|itms-apps|shortcuts|https:\/\/www\.icloud\.com)/i.test(a.getAttribute('href') || '')) {
+    if (a && /^(rdp|ssh|vnc|ms-|x-apple|itms-apps|shortcuts|https:\/\/www\.icloud\.com|[\w-]+\.shortcut$)/i.test(a.getAttribute('href') || '')) {
       e.preventDefault(); window.__events.push({ kind: 'link', href: a.getAttribute('href') });
       window.__opened.push({ href: a.getAttribute('href'), protocol: a.protocol, target: a.target, activation: navigator.userActivation ? navigator.userActivation.isActive : null });
     }
@@ -234,8 +234,13 @@ async function rotateIfAsked(p) {
     ok(manifest.name === 'StellMa' && (await p.title()) === 'StellMa' && (await p.textContent('.app-name')) === 'StellMa' && manifest.display === 'standalone', 'nome StellMa no título, na marca e na Tela de Início');
     ok(await p.evaluate(async () => (await fetch(document.querySelector('link[rel=apple-touch-icon]').href)).ok), 'ícone do iPhone carrega');
     await quickConn(p, '10.0.0.5', 'EMPRESA\\hugo');
-    const [dl4] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.tap('#connectFromForm')]);
-    ok(dl4 && /\.rdp$/.test(dl4.suggestedFilename()), 'Conectar já baixa o .rdp para o Windows App', dl4 && dl4.suggestedFilename());
+    ok(await p.evaluate(async () => { const r = await fetch('stellma-conectar.shortcut'); const b = new Uint8Array(await r.arrayBuffer()); return r.ok && String.fromCharCode(...b.slice(0, 4)) === 'AEA1'; }), 'atalho assinado publicado no site');
+    await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    let o4 = await p.evaluate(() => window.__opened);
+    ok(o4.length === 1 && o4[0].href === 'stellma-conectar.shortcut', '1º Conectar oferece "Adicionar Atalho"', JSON.stringify(o4.map((x) => x.href)));
+    await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    o4 = await p.evaluate(() => window.__opened);
+    ok(o4.length === 2 && o4[1].href.startsWith('shortcuts://run-shortcut?name=StellMa%20Conectar') && parseRdpFile(new URL(o4[1].href).searchParams.get('text'))['full address'] === '10.0.0.5:3389', 'depois Conectar abre direto pelo atalho', o4[1] && o4[1].href.slice(0, 80));
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
     await ctx.close();
   }
@@ -270,9 +275,12 @@ async function rotateIfAsked(p) {
     await p.click('[data-view=conn]');
     const clip = () => p.evaluate(() => navigator.clipboard.readText());
     const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('stellma.connections') || 'null'));
-    const lastRdp = async () => { const e = (await p.evaluate(() => window.__events)).slice(-1)[0]; return e.kind === 'file' ? parseRdpFile(e.rec.text) : parseRdp(e.href); };
+    const lastRdp = async () => { const e = (await p.evaluate(() => window.__events)).slice(-1)[0];
+      if (e.kind === 'file') return parseRdpFile(e.rec.text);
+      if (e.href.startsWith('shortcuts://')) return parseRdpFile(new URL(e.href).searchParams.get('text'));
+      return parseRdp(e.href); };
     // cada Conectar como se fosse a primeira vez no aparelho (o iPhone baixa o .rdp para salvar no Windows App)
-    const connRow = async (name) => { await p.evaluate(() => localStorage.removeItem('stellma.savedInApp')); await row(name).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(400); };
+    const connRow = async (name) => { await p.evaluate(() => { localStorage.removeItem('stellma.savedInApp'); localStorage.setItem('stellma.shortcut', 'ready'); }); await row(name).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(400); };
     const row = (name) => p.locator('#tree .node.server', { hasText: name });
     const groupHead = (name) => p.locator('#tree .node.group', { hasText: name });
 
@@ -348,7 +356,7 @@ async function rotateIfAsked(p) {
     await connRow('SRV01');
     let q = await lastRdp();
     ok(q['full address'] === '10.1.10.1:3389' && q.username === 'hugo' && q.domain === 'EMPRESA', 'SRV01 conecta com a credencial Hugo', JSON.stringify(q));
-    ok(await p.locator('#listHint button.save-again').isVisible() && await p.locator('#listHint button.save-again').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'Conectar na árvore mostra o botão de baixar na tela');
+    ok(await p.locator('#listHint button.run-again').isVisible() && await p.locator('#listHint button.run-again').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'Conectar na árvore mostra o resultado na tela');
     await connRow('10.1.10.2');
     q = await lastRdp();
     ok(q.username === 'admin' && q.domain === 'GTO', '10.1.10.2 conecta com a padrão do grupo (Admin GTO)');
