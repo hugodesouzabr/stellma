@@ -128,9 +128,9 @@ function serve() {
     ok(/^stellma:rdp\?d=[A-Za-z0-9_-]+&s=[A-Za-z0-9_-]+$/.test(await p.evaluate(() => window.__opened.slice(-1)[0]) || ''), 'e abre direto com a senha');
     // Testar servidor (ping e portas): portas extras configuradas no servidor
     await p.click('.node.server:has-text("ADDDS01") button:has-text("Editar")');
-    await p.fill('#serverForm [name=ports]', '443, 1433 abc 70000');
+    await p.fill('#serverForm [name=ports]', '443, 1433 SQL Server, 70000, abc');
     await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(200);
-    ok((await p.evaluate(() => window.stellmaConnections.data.connections.find((c) => c.name === 'ADDDS01').ports)) === '443, 1433', 'guarda as portas para testar (ignora as inválidas)');
+    ok((await p.evaluate(() => window.stellmaConnections.data.connections.find((c) => c.name === 'ADDDS01').ports)) === '443, 1433 SQL Server', 'guarda serviços com nome e porta (ignora os inválidos)');
     await p.click('.node.server:has-text("ADDDS01") button:has-text("Testar")'); await p.waitForTimeout(300);
     const tl = await p.evaluate(() => window.__opened.slice(-1)[0]);
     ok(tl === 'stellma:test?h=10.1.2.1&p=3389,443,1433', 'ativado: Testar abre o ping e as portas no PowerShell (link stellma:test)', tl);
