@@ -190,6 +190,7 @@ async function rotateIfAsked(p) {
       // Atalho do iPhone: abre o .rdp direto no Windows App
       const n0 = (await f.evaluate(() => window.__opened)).length;
       await f.tap('#connHint button.use-shortcut'); await p.waitForTimeout(300);
+      ok(await rotateIfAsked(p), '1ª conexão deste servidor em pé: pede para virar e abre sozinho ao virar');
       let sc = (await f.evaluate(() => window.__opened)).slice(n0);
       const scUrl = sc[0] && new URL(sc[0].href);
       ok(sc.length === 1 && sc[0].href.startsWith('shortcuts://run-shortcut?'), '"Já tenho o atalho" chama o atalho', JSON.stringify(sc.map((x) => x.href.slice(0, 60))));
@@ -243,8 +244,25 @@ async function rotateIfAsked(p) {
     const expectInstall = fs.existsSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt')) ? fs.readFileSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt'), 'utf8').trim() : 'stellma-conectar.shortcut';
     ok(o4.length === 1 && o4[0].href === expectInstall, '1º Conectar oferece "Adicionar Atalho"', JSON.stringify(o4.map((x) => x.href)));
     await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    ok(await p.isVisible('#rotate') && (await p.evaluate(() => window.__opened)).length === 1, '1ª conexão do servidor com o celular em pé: pede para virar e ainda não abre');
+    ok(!(await p.isVisible('#rotateAnyway')) && await p.isVisible('#rotateCancel'), 'só dá para virar ou cancelar (sem "abrir na vertical")');
+    await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(800);
     o4 = await p.evaluate(() => window.__opened);
+    ok(!(await p.isVisible('#rotate')), 'ao virar, a tela some sozinha');
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
     ok(o4.length === 2 && o4[1].href.startsWith('shortcuts://run-shortcut?name=StellMa%20Conectar') && parseRdpFile(new URL(o4[1].href).searchParams.get('text'))['full address'] === '10.0.0.5:3389', 'depois Conectar abre direto pelo atalho', o4[1] && o4[1].href.slice(0, 80));
+    await p.tap('#connectFromForm'); await p.waitForTimeout(400);
+    o4 = await p.evaluate(() => window.__opened);
+    ok(!(await p.isVisible('#rotate')) && o4.length === 3 && o4[2].href.startsWith('shortcuts://'), 'próximas conexões do mesmo servidor: abre direto, mesmo em pé');
+    await p.fill('#serverForm input[name=host]', '10.1.10.9'); await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    ok(await p.isVisible('#rotate'), 'servidor novo: pede para virar de novo (só na 1ª vez)');
+    await p.tap('#rotateCancel'); await p.waitForTimeout(200);
+    ok(!(await p.isVisible('#rotate')) && (await p.evaluate(() => window.__opened)).length === 3, 'Cancelar fecha sem abrir nada');
+    await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(300);
+    await p.tap('#connectFromForm'); await p.waitForTimeout(400);
+    ok(!(await p.isVisible('#rotate')) && (await p.evaluate(() => window.__opened)).length === 4, 'já na horizontal: abre direto, sem pedir nada');
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem('stellma.landscapeDone')).join(',')) === '10.0.0.5:3389,10.1.10.9:3389', 'lembra os servidores já abertos na horizontal');
+    await p.setViewportSize({ width: 390, height: 844 });
     ok(bad.length === 0 && errs.length === 0, 'sem erros', bad.concat(errs).join(' | '));
     await ctx.close();
   }
@@ -262,6 +280,7 @@ async function rotateIfAsked(p) {
     ok(op.length === 1 && op[0].href === 'https://www.icloud.com/shortcuts/teste123', '1º Conectar abre "Adicionar Atalho"', JSON.stringify(op.map((o) => o.href)));
     ok((await p.textContent('#connHint')).includes('Adicionar Atalho'), 'explica o único toque: Adicionar Atalho');
     await p.tap('#connectFromForm'); await p.waitForTimeout(300);
+    await rotateIfAsked(p);
     op = await p.evaluate(() => window.__opened);
     ok(op.length === 2 && op[1].href.startsWith('shortcuts://run-shortcut?name=StellMa%20Conectar&input=text&text=full%20address'), '2º Conectar já abre pelo atalho', op[1] && op[1].href.slice(0, 90));
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
@@ -284,7 +303,7 @@ async function rotateIfAsked(p) {
       if (e.href.startsWith('shortcuts://')) return parseRdpFile(new URL(e.href).searchParams.get('text'));
       return parseRdp(e.href); };
     // cada Conectar como se fosse a primeira vez no aparelho (o iPhone baixa o .rdp para salvar no Windows App)
-    const connRow = async (name) => { await p.evaluate(() => { localStorage.removeItem('stellma.savedInApp'); localStorage.setItem('stellma.shortcut', 'ready'); }); await row(name).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(400); };
+    const connRow = async (name) => { await p.evaluate(() => { localStorage.removeItem('stellma.savedInApp'); localStorage.setItem('stellma.shortcut', 'ready'); }); await row(name).getByRole('button', { name: 'Conectar' }).tap(); await p.waitForTimeout(400); await rotateIfAsked(p); };
     const row = (name) => p.locator('#tree .node.server', { hasText: name });
     const groupHead = (name) => p.locator('#tree .node.group', { hasText: name });
 

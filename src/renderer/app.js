@@ -116,18 +116,26 @@ $$('[data-quick]').forEach((b) => b.addEventListener('click', () => {
 }));
 
 // ---------- conexões (abrir) — cadastro, grupos e credenciais ficam em connections.js ----------
-// iPhone: o Windows App abre a sessão na orientação em que o celular está. O link não tem parâmetro de
-// orientação, então o Stellma pede para girar o celular antes de abrir (e abre sozinho ao girar).
+// iPhone: o Windows App guarda a orientação da PRIMEIRA conexão de cada servidor (descoberta do Hugo,
+// 2026-12-04): se ela for feita com o celular na horizontal, as próximas já abrem na horizontal.
+// Então, só na primeira conexão de cada servidor e só se o celular estiver em pé, o StellMa pede para
+// virar e abre sozinho quando virar. Depois disso nunca mais pede.
 const portrait = () => window.matchMedia('(orientation: portrait)').matches;
 let rotatePending = null;
-// Desligado a pedido: o Hugo não quer o aviso de girar. Fica aqui caso queira religar.
-const ASK_ROTATE = false;
-function needsRotate(c) { return ASK_ROTATE && WEB && api.platform === 'ios' && (c.type || 'rdp') === 'rdp' && portrait(); }
+const LAND_KEY = 'stellma.landscapeDone';
+const landKey = (c) => `${(c.host || '').toLowerCase()}:${c.port || 3389}`;
+function landList() { try { return JSON.parse(localStorage.getItem(LAND_KEY) || '[]'); } catch { return []; } }
+function landDone(c) { return landList().includes(landKey(c)); }
+function markLand(c) { try { const l = landList().filter((k) => k !== landKey(c)); l.push(landKey(c)); localStorage.setItem(LAND_KEY, JSON.stringify(l.slice(-500))); } catch {} }
+function needsRotate(c) {
+  return WEB && api.platform === 'ios' && !api.embedded && (c.type || 'rdp') === 'rdp' && !c.noShortcut && !c.viaLink
+    && api.shortcut && api.shortcut.ready() && !landDone(c) && portrait();
+}
 function updateRotate() {
   if (!rotatePending) return;
   const land = !portrait();
   $('#rotateGo').hidden = !land;
-  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Coloque o celular na horizontal para conectar.';
+  $('#rotateMsg').textContent = land ? 'Pronto. Abrindo no Windows App…' : 'Primeira conexão com este servidor: vire o celular na horizontal. Ele abre sozinho.';
   if (land && !rotatePending.fired) { rotatePending.fired = true; const p = rotatePending; setTimeout(() => { if (rotatePending === p) finishRotate(); }, 350); }
 }
 function finishRotate() {
@@ -138,7 +146,6 @@ function finishRotate() {
 window.matchMedia('(orientation: portrait)').addEventListener('change', updateRotate);
 window.addEventListener('orientationchange', () => setTimeout(updateRotate, 200));
 $('#rotateGo').onclick = finishRotate;
-$('#rotateAnyway').onclick = finishRotate;
 $('#rotateCancel').onclick = () => { rotatePending = null; $('#rotate').hidden = true; };
 
 // Windows: o Conectar faz a ativação sozinho quando falta (ou está desatualizada) e depois conecta.
@@ -172,6 +179,7 @@ async function openConnection(c, box) {
   const map = { rdp: api.openRdp, ssh: api.openSsh, vnc: api.openVnc };
   const r = await call(() => map[c.type](c), `Abrindo ${c.type.toUpperCase()} → ${c.host}`);
   if (r?.ok && window.stellmaDashboard) window.stellmaDashboard.noteRecent(c);
+  if (r?.viaShortcut && !portrait()) markLand(c); // 1ª conexão feita na horizontal: as próximas já abrem certo
   if (!r?.ok || !box) return r;
   box.textContent = r.hint || '';
   if (r.file && api.canDownload) {
@@ -204,7 +212,7 @@ function shortcutActions(c, box, r) {
   const add = (el) => { wrap.appendChild(el); return el; };
   const b = (cls, label, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = cls; x.textContent = label; x.onclick = fn; return add(x); };
   const a = (cls, label, href) => { const x = document.createElement('a'); x.className = 'button ' + cls; x.textContent = label; x.href = href; return add(x); };
-  b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => openConnection(c, box));
+  b('primary run-again', r.viaShortcut ? 'Abrir de novo' : 'Conectar', () => connect(c, box));
   if (api.shortcut.install) a('install-shortcut', 'Instalar o atalho', api.shortcut.install);
   if (!api.shortcut.install) b('no-shortcut', 'Sem atalho (arquivo)', () => { api.shortcut.set(false); openConnection({ ...c, noShortcut: true }, box); });
   a('store', 'Não tenho o Windows App (App Store)', api.appStoreUrl);
@@ -232,7 +240,7 @@ function appSaveActions(c, box, r) {
   }
   btn('via-link', 'Abrir por link (sem salvar)', () => openConnection({ ...c, viaLink: true }, box));
   if (r.address) btn('copy-addr', 'Copiar endereço', () => copyText(r.address));
-  if (api.shortcut) btn('use-shortcut', `Já tenho o atalho "${api.shortcut.name}"`, () => { api.shortcut.set(true); openConnection(c, box); });
+  if (api.shortcut) btn('use-shortcut', `Já tenho o atalho "${api.shortcut.name}"`, () => { api.shortcut.set(true); connect(c, box); });
   if (r.fileMode && api.appStoreUrl) { const st = document.createElement('a'); st.className = 'button store'; st.href = api.appStoreUrl; st.textContent = 'Não tenho o Windows App (App Store)'; wrap.appendChild(st); }
   box.appendChild(wrap);
   const tip = document.createElement('p'); tip.className = 'hint';
