@@ -10,13 +10,13 @@
   <meta name="apple-mobile-web-app-title" content="Stellma">
   
   <title>Stellma</title>
-  <script>window.STELLMA_VERSION = "78f18a0";
+  <script>window.STELLMA_VERSION = "533a2c5";
 (function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
   if (!j || !j.v || j.v === window.STELLMA_VERSION) return; var k = 'stellma.reloadedFor';
   try { if (sessionStorage.getItem(k) === j.v) return; sessionStorage.setItem(k, j.v); } catch (e) { return; }
   location.replace(location.pathname + '?v=' + j.v + location.hash);
 }).catch(function () {}); } catch (e) {} })();</script>
-  <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "https://www.icloud.com/shortcuts/7ce7c8e790cd45d1ae82c741d3d053cc" };</script>
+  <script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: "https://www.icloud.com/shortcuts/7ce7c8e790cd45d1ae82c741d3d053cc", macShortcutUrl: "" };</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1185,6 +1185,26 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
   const LS = 'stellma.connections';
   // Windows: Conectar direto no mstsc depois da ativação única neste PC (ver windows-direct.js)
   const WD = 'stellma.winDirect';
+  // Mac: atalho "Stellma Conectar Mac" (app Atalhos). Salva o PC no Windows App com usuário e senha (a senha vai
+  // pela área de transferência só na 1ª vez e fica no Keychain do Windows App), abre o PC salvo e dá OK no aviso.
+  const MD = 'stellma.macDirect';
+  const MAC_SHORTCUT = { name: 'Stellma Conectar Mac', install: (window.STELLMA_CONFIG && window.STELLMA_CONFIG.macShortcutUrl) || '' };
+  function macUuid(id) { // UUID fixo por servidor do StellMa (o Windows App identifica o PC salvo por ele)
+    let h = ''; for (let k = 0; k < 4; k++) { let x = 2166136261 ^ k; for (const ch of 'stellma:' + id) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } h += x.toString(16).padStart(8, '0'); }
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`.toUpperCase();
+  }
+  const macDirect = {
+    available: platform === 'darwin' && !embedded,
+    name: MAC_SHORTCUT.name, install: MAC_SHORTCUT.install,
+    ready: () => { try { return platform === 'darwin' && !embedded && localStorage.getItem(MD) === 'ready'; } catch { return false; } },
+    set: (on) => { try { on ? localStorage.setItem(MD, 'ready') : localStorage.removeItem(MD); } catch {} },
+    // servidores cuja senha já foi entregue ao Windows App (chave muda se trocar host, usuário ou senha)
+    savedKey: (s, secretTag) => savedKey(['mac', s.id, s.host, s.port || '', s.user || '', secretTag || ''].join('|')),
+    isSaved: (k) => { try { return JSON.parse(localStorage.getItem(MD + '.saved') || '[]').includes(k); } catch { return false; } },
+    markSaved: (k) => { try { const l = JSON.parse(localStorage.getItem(MD + '.saved') || '[]').filter((x) => x !== k); l.push(k); localStorage.setItem(MD + '.saved', JSON.stringify(l.slice(-500))); } catch {} },
+    payload: (o) => JSON.stringify({ v: 1, id: macUuid(o.id || o.host), label: String(o.name || o.host).slice(0, 80), host: o.host, port: o.port ? String(o.port) : '', user: o.user || '', pw: !!o.pw, ok: o.notice !== false }),
+    runUrl: (text) => `shortcuts://run-shortcut?name=${encodeURIComponent(MAC_SHORTCUT.name)}&input=text&text=${encodeURIComponent(text)}`,
+  };
   const winDirect = {
     available: platform === 'win32' && !embedded,
     // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
@@ -1271,6 +1291,17 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
         return ok({ direct: true, withPassword: !!secret, hint: `${secret ? 'Entrando' : 'Abrindo a Área de Trabalho Remota'} → ${name || host}${secret ? ' com a senha salva' : ''}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
           file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' } });
       }
+      if (platform === 'darwin' && !opts.noShortcut) {
+        // Mac com o atalho: abre o PC salvo no Windows App já com usuário e senha (o navegador só pergunta "Abrir Atalhos?")
+        if (macDirect.ready()) {
+          openUri(macDirect.runUrl(macDirect.payload({ ...opts, pw: !!opts.macPassword })));
+          return ok({ direct: true, viaMacShortcut: true, file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' }, hint: `Entrando em ${name || host}…${opts.macPassword ? ' (1ª vez: o Windows App guarda a senha)' : ''} Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.` });
+        }
+        if (macDirect.install) {
+          openUri(macDirect.install); macDirect.set(true);
+          return ok({ macShortcutInstall: true, hint: 'Primeira vez neste Mac: clique em "Adicionar Atalho" e depois em Conectar de novo.' });
+        }
+      }
       download(file, fileText, 'application/x-rdp');
       if (platform === 'darwin') {
         // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
@@ -1335,7 +1366,7 @@ body { background: radial-gradient(1200px 600px at 70% -10%, #13284a 0%, var(--b
       return ok({ times });
     },
 
-    winDirect,
+    winDirect, macDirect,
     listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
     saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
   };
@@ -2004,8 +2035,28 @@ loadInfo();
     const go = () => connect({ ...s, user: fullUser(cred), password: plain.get(cred.id) }, box);
     return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
   }
+  // Mac com o atalho: na 1ª vez de cada servidor a senha do cofre vai pela área de transferência para o atalho,
+  // que a guarda no Windows App; depois o Conectar só abre o PC salvo (entra direto)
+  const macDirectOn = (s) => api.mode === 'web' && api.macDirect && api.macDirect.available && api.macDirect.ready() && (s.type || 'rdp') === 'rdp';
+  async function connectMac(s, cred, box) {
+    const user = fullUser(cred);
+    const key = api.macDirect.savedKey({ ...s, user }, cred && cred.secret ? cred.secret.data : '');
+    if (cred && cred.secret && !api.macDirect.isSaved(key)) {
+      const go = async () => {
+        const p = plain.get(cred.id); if (p === undefined) return toast('Não foi possível ler a senha', true);
+        // no mesmo toque: copia a senha e chama o atalho (que lê e limpa a área de transferência)
+        (api.copy ? api.copy(p) : navigator.clipboard.writeText(p)).catch(() => {});
+        const r = await connect({ ...s, user, macPassword: true }, box);
+        if (r && r.ok) api.macDirect.markSaved(key);
+        return r;
+      };
+      return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
+    }
+    return connect({ ...s, user }, box);
+  }
   async function connectServer(s) {
     const cred = effectiveCred(s);
+    if (macDirectOn(s)) return connectMac(s, cred, $('#listHint'));
     if (cred && cred.secret && winDirectPassword(s)) return connectWithPassword(s, cred, $('#listHint'));
     const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached); // copia no mesmo toque, antes de abrir o app
@@ -2084,6 +2135,11 @@ loadInfo();
   $('#connectFromForm').onclick = async () => {
     const s = readServer(); if (!validServer(s)) return;
     const cred = effectiveCred(s);
+    if (macDirectOn(s)) {
+      const r = await connectMac(s, cred, $('#connHint'));
+      if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }
+      return;
+    }
     if (cred && cred.secret && winDirectPassword(s)) {
       const r = await connectWithPassword(s, cred, $('#connHint'));
       if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }

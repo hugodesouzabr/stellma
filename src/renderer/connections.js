@@ -143,8 +143,28 @@
     const go = () => connect({ ...s, user: fullUser(cred), password: plain.get(cred.id) }, box);
     return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
   }
+  // Mac com o atalho: na 1ª vez de cada servidor a senha do cofre vai pela área de transferência para o atalho,
+  // que a guarda no Windows App; depois o Conectar só abre o PC salvo (entra direto)
+  const macDirectOn = (s) => api.mode === 'web' && api.macDirect && api.macDirect.available && api.macDirect.ready() && (s.type || 'rdp') === 'rdp';
+  async function connectMac(s, cred, box) {
+    const user = fullUser(cred);
+    const key = api.macDirect.savedKey({ ...s, user }, cred && cred.secret ? cred.secret.data : '');
+    if (cred && cred.secret && !api.macDirect.isSaved(key)) {
+      const go = async () => {
+        const p = plain.get(cred.id); if (p === undefined) return toast('Não foi possível ler a senha', true);
+        // no mesmo toque: copia a senha e chama o atalho (que lê e limpa a área de transferência)
+        (api.copy ? api.copy(p) : navigator.clipboard.writeText(p)).catch(() => {});
+        const r = await connect({ ...s, user, macPassword: true }, box);
+        if (r && r.ok) api.macDirect.markSaved(key);
+        return r;
+      };
+      return vaultKey ? go() : new Promise((resolve) => withVault(() => resolve(go())));
+    }
+    return connect({ ...s, user }, box);
+  }
   async function connectServer(s) {
     const cred = effectiveCred(s);
+    if (macDirectOn(s)) return connectMac(s, cred, $('#listHint'));
     if (cred && cred.secret && winDirectPassword(s)) return connectWithPassword(s, cred, $('#listHint'));
     const cached = cred && cred.secret && plain.get(cred.id);
     if (cached) copyText(cached); // copia no mesmo toque, antes de abrir o app
@@ -223,6 +243,11 @@
   $('#connectFromForm').onclick = async () => {
     const s = readServer(); if (!validServer(s)) return;
     const cred = effectiveCred(s);
+    if (macDirectOn(s)) {
+      const r = await connectMac(s, cred, $('#connHint'));
+      if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }
+      return;
+    }
     if (cred && cred.secret && winDirectPassword(s)) {
       const r = await connectWithPassword(s, cred, $('#connHint'));
       if (r && r.ok) { upsertServer(s); sf.id.value = s.id; await save(); }
