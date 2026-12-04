@@ -42,7 +42,9 @@ function serve() {
 
 // Captura cliques em links de app (rdp:, ssh:, vnc:...) sem sair da página, e registra se o navegador entende a URL
 const CAPTURE = () => {
-  window.__opened = [];
+  window.__opened = []; window.__shared = null;
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!(d && d.files && d.files.length) });
+  Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.__shared = await Promise.all(d.files.map(async (f) => ({ name: f.name, type: f.type, text: await f.text(), activation: navigator.userActivation ? navigator.userActivation.isActive : null }))); } });
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a');
     if (a && /^(rdp|ssh|vnc|ms-|x-apple)/i.test(a.getAttribute('href') || '')) {
@@ -126,6 +128,12 @@ async function rotateIfAsked(p) {
       ok(last && last.href === l.href && last.protocol === 'rdp:', `"${l.text}" é tocável e válido`, JSON.stringify(last));
       if (frameFind) ok(last && last.target === '_blank', `"${l.text}" abre fora da moldura`);
     }
+    ok(await f.isVisible('#connHint button.share-rdp'), 'mostra "Salvar no Windows App" (arquivo .rdp)');
+    await f.tap('#connHint button.share-rdp'); await p.waitForTimeout(300);
+    const sh = await f.evaluate(() => window.__shared);
+    ok(sh && sh.length === 1 && /\.rdp$/.test(sh[0].name), 'abre o Compartilhar com um arquivo .rdp', JSON.stringify(sh && sh.map((x) => x.name)));
+    ok(sh && sh[0].text.includes('full address:s:10.0.0.5') && sh[0].text.includes('username:s:EMPRESA\\hugo'), 'o .rdp leva servidor e usuário', sh && sh[0].text.split('\r\n').slice(0, 3).join(' | '));
+    ok(sh && sh[0].activation !== false, 'Compartilhar acontece dentro do toque do usuário');
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
   }

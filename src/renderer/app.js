@@ -116,6 +116,12 @@ async function openConnection(c, box) {
       if (uri === r.uri) continue;
       const v = document.createElement('a'); v.className = 'button'; v.href = uri; v.textContent = label; if (api.embedded) { v.target = '_blank'; v.rel = 'noopener'; } wrap.appendChild(v);
     }
+    if (r.rdpFile && api.shareFile) {
+      const f = document.createElement('button'); f.type = 'button'; f.className = 'share-rdp'; f.textContent = 'Salvar no Windows App';
+      f.title = 'Envia um arquivo .rdp: no iPhone escolha "Windows App" na lista. Com "Sempre importar arquivos RDP" ligado no app, o servidor fica salvo lá.';
+      f.onclick = async () => { const how = await api.shareFile(r.rdpFile.name, r.rdpFile.text); if (how === 'downloaded') toast(`Baixado ${r.rdpFile.name}: abra em Arquivos e compartilhe com o Windows App.`); };
+      wrap.appendChild(f);
+    }
     if (r.copyHost) { const c = document.createElement('button'); c.type = 'button'; c.textContent = 'Copiar endereço'; c.onclick = () => copyText(r.copyHost); wrap.appendChild(c); }
     box.appendChild(wrap);
   }
