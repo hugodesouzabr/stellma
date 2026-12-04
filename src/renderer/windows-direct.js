@@ -19,6 +19,12 @@
   const OPEN_PS1 = [
     'param([string]$Uri)',
     "$ErrorActionPreference = 'Stop'",
+    '# Testar servidor: ping e portas numa janela do PowerShell (host e portas validados)',
+    "if ($Uri -match '^stellma:(//)?test/?\\?h=([A-Za-z0-9._-]{1,253})&p=([0-9]{1,5}(,[0-9]{1,5}){0,11})$') {",
+    "  $script = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__TEST__')).Replace('HOSTX', $Matches[2]).Replace('PORTSX', $Matches[3])",
+    "  Start-Process -FilePath \"$env:WINDIR\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -ArgumentList @('-NoExit', '-NoProfile', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))",
+    '  exit 0',
+    '}',
     "if ($Uri -notmatch '^stellma:(//)?rdp/?\\?d=([A-Za-z0-9_-]{4,12000})(&s=([A-Za-z0-9_-]{60,2000}))?$') { exit 1 }",
     '$secret = $Matches[4]',
     "function FromB64Url([string]$x) { $x = $x.Replace('-', '+').Replace('_', '/'); while ($x.Length % 4) { $x += '=' }; [Convert]::FromBase64String($x) }",
@@ -102,7 +108,7 @@
     "$ps = Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
     "Set-Item -Path \"$k\\shell\\open\\command\" -Value ('\"' + $ps + '\" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $ps1 + '\" \"%1\"')",
     "Write-Host ''",
-    "Write-Host 'Pronto! O StellMa agora abre a Area de Trabalho Remota direto neste PC.' -ForegroundColor Green",
+    "Write-Host 'Pronto! O StellMa agora abre a Area de Trabalho Remota direto neste PC, com a senha salva, e o Testar mostra o ping e as portas.' -ForegroundColor Green",
     "Write-Host 'Volte ao navegador e clique em Conectar. Na primeira vez o navegador pergunta se pode abrir o StellMa: marque Sempre permitir e clique em Abrir.'",
   ].join('\r\n');
 
@@ -121,7 +127,7 @@
 
   // keyB64: chave de 64 bytes (32 para AES + 32 para HMAC) criada pelo navegador na ativação
   const setupCmd = (keyB64) => cmdFile('ativar Conectar direto (mstsc). So para este usuario, sem administrador.',
-    SETUP_PS1.replace('__OPEN__', utf8b64(OPEN_PS1)).replace('__KEY__', keyB64), true);
+    SETUP_PS1.replace('__OPEN__', utf8b64(OPEN_PS1.replace('__TEST__', utf8b64(root.StellmaCheck ? root.StellmaCheck.testScript('HOSTX', ['PORTSX']) : require('./server-check.js').testScript('HOSTX', ['PORTSX']))))).replace('__KEY__', keyB64), true);
   const removeCmd = () => cmdFile('desativar Conectar direto', REMOVE_PS1);
   const b64url = (s) => utf8b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const bytesB64url = (u8) => { let bin = ''; for (const x of u8) bin += String.fromCharCode(x); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

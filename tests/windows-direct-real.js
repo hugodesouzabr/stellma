@@ -64,9 +64,24 @@ const b64url = (s) => Buffer.from(s, 'utf8').toString('base64').replace(/\+/g, '
   const realNow = Date.now; Date.now = () => realNow() - 10 * 60000; const old = await wd.sealPassword(KEY, 'x', '127.0.0.6'); Date.now = realNow;
   ok(handler(wd.uri(t6, old)).status === 3, 'recusa link antigo (mais de 2 minutos)');
   ok(handler(wd.uri(t6, await wd.sealPassword(wd.newKey(), 'x', '127.0.0.6'))).status === 2, 'recusa senha criptografada com outra chave (outro site)');
-  ok(!/TERMSRV\/127\.0\.0\.6/i.test(credOf('TERMSRV/127.0.0.6')), 'nenhuma senha gravada nesses casos');
+  ok(!/Usu.rio:|User:/i.test(credOf('TERMSRV/127.0.0.6')), 'nenhuma senha gravada nesses casos'); // cabeçalho do cmdkey repete o alvo; só conta se tiver usuário
   spawnSync('cmdkey', ['/delete:TERMSRV/127.0.0.5']);
   await sleep(500); killMstsc();
+
+  console.log('\n2c. Testar servidor (ping e portas)');
+  const psBefore = (spawnSync('tasklist', ['/fi', 'imagename eq powershell.exe', '/fo', 'csv', '/nh'], { encoding: 'utf8' }).stdout.match(/powershell\.exe/g) || []).length;
+  h = handler('stellma:test?h=127.0.0.1&p=3389,1');
+  await sleep(2500);
+  const psAfter = (spawnSync('tasklist', ['/fi', 'imagename eq powershell.exe', '/fo', 'csv', '/nh'], { encoding: 'utf8' }).stdout.match(/powershell\.exe/g) || []).length;
+  ok(h.status === 0 && psAfter > psBefore, 'abre a janela do PowerShell com o teste', `${psBefore} -> ${psAfter}`);
+  ok(handler('stellma:test?h=127.0.0.1;calc&p=3389').status !== 0 && handler("stellma:test?h=a'b&p=1").status !== 0, 'recusa teste com host malicioso');
+  spawnSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*-EncodedCommand*' -and $_.CommandLine -like '*-NoExit*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"]);
+  // O mesmo script do teste, rodado aqui, mostra porta aberta e fechada certinho
+  const net = require('net'); const srvT = net.createServer().listen(0, '127.0.0.1'); await new Promise((r) => srvT.on('listening', r));
+  const openP = srvT.address().port;
+  const out = spawnSync('powershell.exe', ['-NoProfile', '-Command', require('../src/renderer/server-check.js').testScript('127.0.0.1', [openP, 1])], { encoding: 'utf8', timeout: 60000 }).stdout;
+  srvT.close();
+  ok(new RegExp(`Porta ${openP}: ABERTA`).test(out) && /Porta 1: FECHADA/.test(out) && /TTL=|tempo|time/i.test(out), 'script do teste: ping, porta aberta e porta fechada', out);
 
   console.log('\n3. Links maliciosos são recusados');
   const before = fs.readdirSync(rdpDir).length;

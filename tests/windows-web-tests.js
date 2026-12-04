@@ -128,8 +128,24 @@ function serve() {
     ok(nDown.n === 0, 'não baixa arquivo');
     f = await download(() => p.click('#listHint button.save-file'));
     ok(f.name === 'ADDDS01.rdp', 'se não abrir, botão baixa o .rdp');
+    // Testar servidor (ping e portas): portas extras configuradas no servidor
+    await p.click('.node.server:has-text("ADDDS01") button:has-text("Editar")');
+    await p.fill('#serverForm [name=ports]', '443, 1433 abc 70000');
+    await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(200);
+    ok((await p.evaluate(() => window.stellmaConnections.data.connections.find((c) => c.name === 'ADDDS01').ports)) === '443, 1433', 'guarda as portas para testar (ignora as inválidas)');
+    await p.click('.node.server:has-text("ADDDS01") button:has-text("Testar")'); await p.waitForTimeout(300);
+    const tl = await p.evaluate(() => window.__opened.slice(-1)[0]);
+    ok(tl === 'stellma:test?h=10.1.2.1&p=3389,443,1433', 'ativado: Testar abre o ping e as portas no PowerShell (link stellma:test)', tl);
+    ok((await p.textContent('#listHint')).includes('PowerShell'), 'explica onde aparece o resultado');
     await p.click('#winDirect button:has-text("Desativar")').catch(() => {}); await p.waitForTimeout(300);
     ok(!(await p.evaluate(() => window.stellma.winDirect.enabled())), 'Desativar volta a baixar o .rdp');
+    await p.click('.node.server:has-text("ADDDS01") button:has-text("Testar")'); await p.waitForTimeout(300);
+    const rows = await p.$$eval('#listHint .check-row', (r) => r.map((x) => x.textContent));
+    ok(rows.some((r) => r.startsWith('Porta 3389')) && rows.some((r) => r.startsWith('Porta 443')) && rows.some((r) => r.startsWith('Porta 1433')), 'sem ativação: lista ping e as 3 portas', rows.join(' | '));
+    f = await download(() => p.click('#listHint button:has-text(".bat")'));
+    ok(f.name === 'teste-10.1.2.1.bat' && f.text.includes('ping -n 4 10.1.2.1') && f.text.includes('@(3389,443,1433)'), 'sem ativação: .bat faz o ping e testa as portas', f.name);
+    await p.click('#listHint button:has-text("Copiar comandos")'); await p.waitForTimeout(200);
+    ok((await clip()).includes('Test-NetConnection 10.1.2.1 -Port 1433'), 'copia os comandos de ping e de porta');
 
     // SSH: comando copiado e .bat que abre o Prompt já conectando
     await p.click('#newServerBtn');

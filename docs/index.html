@@ -202,6 +202,12 @@ body.sheet-open { overflow: hidden; }
 button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px; font-size: 13px; }
 .dash-recent { display: flex; align-items: center; gap: 12px; }
 .dash-recent .meta { flex: 1; }
+/* Testar servidor */
+.check-list { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; max-width: 520px; }
+.check-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.check-row b { font-weight: 600; text-align: right; }
+.check-row.ok b { color: var(--ok); }
+.check-row.bad b { color: var(--bad); }
 
 </style>
 </head>
@@ -310,6 +316,9 @@ button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px
               <label>IP / host de conexão<input name="host" placeholder="10.1.2.1" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
               <label class="narrow">Porta<input name="port" placeholder="3389" inputmode="numeric"></label>
               <label class="narrow">Protocolo<select name="type"><option value="rdp">RDP</option><option value="ssh">SSH</option><option value="vnc">VNC</option></select></label>
+            </div>
+            <div class="row">
+              <label>Portas para testar (opcional)<input name="ports" placeholder="ex.: 443, 1433, 5985" inputmode="numeric" autocapitalize="off"></label>
             </div>
             <div class="row">
               <label>Credencial<select name="credentialId"></select></label>
@@ -541,6 +550,108 @@ button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px
 
 </script>
   <script>
+// Testar um servidor: ping no IP e status das portas configuradas.
+// O navegador não faz ping ICMP nem abre conexão TCP em portas como 3389 ou 22. Por isso:
+//  - Windows com o "Conectar direto" ativado: o link stellma:test abre uma janela do PowerShell que faz o ping
+//    de verdade e testa cada porta (TCP) no próprio PC, com o resultado em verde/vermelho.
+//  - Windows sem ativação: baixa um .bat que faz o mesmo (dois cliques).
+//  - Qualquer aparelho: portas web (80, 443, 8080, 8443) são testadas aqui mesmo, pelo navegador; e os comandos
+//    de ping e de teste de porta ficam prontos para copiar.
+(function (root) {
+  const HOST_RE = /^[A-Za-z0-9._-]{1,253}$/;
+  const DEFAULT_PORT = { rdp: 3389, ssh: 22, vnc: 5900 };
+  const WEB_PORTS = { 80: 'http', 8080: 'http', 443: 'https', 8443: 'https' };
+
+  // Portas do servidor: as configuradas para monitorar, senão a porta da conexão
+  function portsOf(s) {
+    const list = String(s.ports || '').split(/[\s,;]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 65536);
+    const main = Number(s.port) || DEFAULT_PORT[s.type || 'rdp'] || 3389;
+    return [...new Set([main, ...list])].slice(0, 12);
+  }
+  function parsePorts(text) {
+    const parts = String(text || '').split(/[\s,;]+/).filter(Boolean);
+    const bad = parts.filter((p) => !/^\d{1,5}$/.test(p) || +p < 1 || +p > 65535);
+    return { ok: !bad.length, value: [...new Set(parts.filter((p) => !bad.includes(p)).map(Number))].join(', ') };
+  }
+
+  // Script PowerShell do teste (host e portas já validados: só letras, números, ponto, hífen e vírgula)
+  function testScript(host, ports) {
+    return [
+      `$Host.UI.RawUI.WindowTitle = 'StellMa - teste de ${host}'`,
+      `Write-Host ''; Write-Host 'Ping ${host}' -ForegroundColor Cyan`,
+      `ping -n 4 ${host}`,
+      `Write-Host ''; Write-Host 'Portas' -ForegroundColor Cyan`,
+      `foreach ($p in @(${ports.join(',')})) {`,
+      `  $c = New-Object Net.Sockets.TcpClient; $sw = [Diagnostics.Stopwatch]::StartNew()`,
+      `  try { $ok = $c.ConnectAsync('${host}', $p).Wait(3000) -and $c.Connected } catch { $ok = $false }`,
+      `  $ms = $sw.ElapsedMilliseconds; $c.Close()`,
+      `  if ($ok) { Write-Host ('  Porta {0}: ABERTA ({1} ms)' -f $p, $ms) -ForegroundColor Green } else { Write-Host ('  Porta {0}: FECHADA ou bloqueada' -f $p) -ForegroundColor Red }`,
+      `}`,
+      `Write-Host ''`,
+    ].join('\r\n');
+  }
+  const batFile = (host, ports) => `@echo off\r\nREM StellMa: teste de ${host}\r\ntitle StellMa - teste de ${host}\r\nset "STELLMA_SELF=%~f0"\r\n` +
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iex (([IO.File]::ReadAllText($env:STELLMA_SELF) -split ('#=P'+'S=#'), 2)[1])"\r\n` +
+    `pause\r\nexit /b\r\n#=PS=#\r\n${testScript(host, ports)}\r\n`;
+  const testUri = (host, ports) => `stellma:test?h=${host}&p=${ports.join(',')}`;
+
+  // Comandos prontos para copiar, por sistema
+  function commands(platform, host, ports) {
+    if (platform === 'win32') return [`ping -n 4 ${host}`, ...ports.map((p) => `Test-NetConnection ${host} -Port ${p}`)];
+    return [`ping -c 4 ${host}`, ...ports.map((p) => `nc -vz -w 3 ${host} ${p}`)];
+  }
+
+  // Portas web: o navegador consegue saber se responde (qualquer resposta = aberta)
+  async function probeWeb(host, port) {
+    const scheme = WEB_PORTS[port]; const t0 = performance.now();
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 5000);
+    try { await fetch(`${scheme}://${host}${[80, 443].includes(port) ? '' : ':' + port}/`, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return { open: true, ms: Math.round(performance.now() - t0) }; }
+    catch { return { open: false }; } finally { clearTimeout(timer); }
+  }
+
+  async function run(s, box, opts = {}) {
+    const api = window.stellma; const platform = api.platform;
+    const host = String(s.host || '').replace(/^\[|\]$/g, '');
+    if (!HOST_RE.test(host)) { box.textContent = 'Este endereço não pode ser testado aqui.'; return; }
+    const ports = portsOf(s);
+    box.innerHTML = '';
+    const title = document.createElement('strong'); title.textContent = `Teste de ${s.name || host} (${host})`; box.appendChild(title);
+    const list = document.createElement('div'); list.className = 'check-list'; box.appendChild(list);
+    const line = (label, text, cls = '') => { const d = document.createElement('div'); d.className = 'check-row ' + cls; const a = document.createElement('span'); a.textContent = label; const b = document.createElement('b'); b.textContent = text; d.append(a, b); list.appendChild(d); return b; };
+
+    const native = platform === 'win32' && api.mode === 'web' && api.winDirect && api.winDirect.canTest && api.winDirect.canTest();
+    if (native) {
+      const a = document.createElement('a'); a.href = testUri(host, ports); a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      line('Ping e portas ' + ports.join(', '), 'abrindo o teste numa janela do PowerShell…');
+    } else {
+      line('Ping', platform === 'ios' || platform === 'android' ? 'o celular não faz ping pelo navegador' : 'use o botão abaixo (o navegador não faz ping)');
+      for (const p of ports) {
+        const b = line(`Porta ${p}`, WEB_PORTS[p] ? 'testando…' : 'o navegador não testa esta porta');
+        if (WEB_PORTS[p] && api.canFetch !== false) probeWeb(host, p).then((r) => { b.textContent = r.open ? `responde (${r.ms} ms)` : 'não respondeu'; b.parentNode.classList.add(r.open ? 'ok' : 'bad'); });
+      }
+    }
+    const acts = document.createElement('div'); acts.className = 'actions'; acts.style.marginTop = '8px';
+    const add = (t, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = cls; b.onclick = fn; acts.appendChild(b); return b; };
+    if (platform === 'win32' && api.canDownload !== false && !native) {
+      add('Testar ping e portas (.bat)', () => { api.download(`teste-${host}.bat`, batFile(host, ports), 'application/x-bat'); }, 'primary');
+    }
+    add('Copiar comandos', () => (api.copy ? api.copy(commands(platform, host, ports).join('\n')) : navigator.clipboard.writeText(commands(platform, host, ports).join('\n'))));
+    box.appendChild(acts);
+    const hint = document.createElement('p'); hint.className = 'hint';
+    hint.textContent = native ? 'A janela mostra o ping de verdade e cada porta em verde (aberta) ou vermelho (fechada ou bloqueada).'
+      : platform === 'win32' ? 'O .bat faz o ping de verdade e testa cada porta. Com o "Conectar direto" ativado, o Testar abre o resultado direto, sem baixar nada.'
+      : 'O navegador só consegue testar portas web (80, 443, 8080, 8443). Para ping e as outras portas, cole os comandos no Terminal.';
+    box.appendChild(hint);
+    return { ports, native };
+  }
+
+  const api = { portsOf, parsePorts, testScript, batFile, testUri, commands, run, HOST_RE };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaCheck = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
 // Windows: Conectar abre o mstsc direto, sem baixar arquivo.
 // O Windows não tem link nativo para o mstsc (rdp:// só existe no iPhone, Mac e Android). Por isso o Stellma
 // registra UMA VEZ, só para o usuário (sem administrador, sem instalar app), o link "stellma:" que:
@@ -562,6 +673,12 @@ button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px
   const OPEN_PS1 = [
     'param([string]$Uri)',
     "$ErrorActionPreference = 'Stop'",
+    '# Testar servidor: ping e portas numa janela do PowerShell (host e portas validados)',
+    "if ($Uri -match '^stellma:(//)?test/?\\?h=([A-Za-z0-9._-]{1,253})&p=([0-9]{1,5}(,[0-9]{1,5}){0,11})$') {",
+    "  $script = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__TEST__')).Replace('HOSTX', $Matches[2]).Replace('PORTSX', $Matches[3])",
+    "  Start-Process -FilePath \"$env:WINDIR\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -ArgumentList @('-NoExit', '-NoProfile', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script)))",
+    '  exit 0',
+    '}',
     "if ($Uri -notmatch '^stellma:(//)?rdp/?\\?d=([A-Za-z0-9_-]{4,12000})(&s=([A-Za-z0-9_-]{60,2000}))?$') { exit 1 }",
     '$secret = $Matches[4]',
     "function FromB64Url([string]$x) { $x = $x.Replace('-', '+').Replace('_', '/'); while ($x.Length % 4) { $x += '=' }; [Convert]::FromBase64String($x) }",
@@ -645,7 +762,7 @@ button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px
     "$ps = Join-Path $env:WINDIR 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
     "Set-Item -Path \"$k\\shell\\open\\command\" -Value ('\"' + $ps + '\" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"' + $ps1 + '\" \"%1\"')",
     "Write-Host ''",
-    "Write-Host 'Pronto! O StellMa agora abre a Area de Trabalho Remota direto neste PC.' -ForegroundColor Green",
+    "Write-Host 'Pronto! O StellMa agora abre a Area de Trabalho Remota direto neste PC, com a senha salva, e o Testar mostra o ping e as portas.' -ForegroundColor Green",
     "Write-Host 'Volte ao navegador e clique em Conectar. Na primeira vez o navegador pergunta se pode abrir o StellMa: marque Sempre permitir e clique em Abrir.'",
   ].join('\r\n');
 
@@ -664,7 +781,7 @@ button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px
 
   // keyB64: chave de 64 bytes (32 para AES + 32 para HMAC) criada pelo navegador na ativação
   const setupCmd = (keyB64) => cmdFile('ativar Conectar direto (mstsc). So para este usuario, sem administrador.',
-    SETUP_PS1.replace('__OPEN__', utf8b64(OPEN_PS1)).replace('__KEY__', keyB64), true);
+    SETUP_PS1.replace('__OPEN__', utf8b64(OPEN_PS1.replace('__TEST__', utf8b64(root.StellmaCheck ? root.StellmaCheck.testScript('HOSTX', ['PORTSX']) : require('./server-check.js').testScript('HOSTX', ['PORTSX']))))).replace('__KEY__', keyB64), true);
   const removeCmd = () => cmdFile('desativar Conectar direto', REMOVE_PS1);
   const b64url = (s) => utf8b64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const bytesB64url = (u8) => { let bin = ''; for (const x of u8) bin += String.fromCharCode(x); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -799,13 +916,15 @@ button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px
   const winDirect = {
     available: platform === 'win32' && !embedded,
     // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
-    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
-    needsUpdate: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '1'; } catch { return false; } },
-    key: () => { try { return localStorage.getItem(WD) === '2' ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
+    // '3' = atual (senha + Testar); '2' = senha sem Testar; '1' = sem senha. As antigas pedem para ativar de novo.
+    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2', '3'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    needsUpdate: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    canTest: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    key: () => { try { return ['2', '3'].includes(localStorage.getItem(WD)) ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
     enable: () => {
       const key = window.StellmaWinDirect.newKey();
       download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(key), 'application/x-bat');
-      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, '2'); } catch {}
+      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, '3'); } catch {}
     },
     disable: () => { download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
   };
@@ -1322,7 +1441,7 @@ function renderWinDirect() {
   const add = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.onclick = fn; acts.appendChild(b); };
   const help = $('#winDirectHelp');
   if (wd.needsUpdate && wd.needsUpdate()) {
-    $('#winDirectMsg').textContent = 'Atualize a ativação para o Conectar entrar direto com a senha salva, sem pedir senha.';
+    $('#winDirectMsg').textContent = 'Atualize a ativação: o Conectar passa a entrar direto com a senha salva e o Testar mostra o ping e as portas de cada servidor.';
     add('Atualizar ativação', () => { wd.enable(); renderWinDirect(); showSetupHelp(); }, 'primary');
   } else if (wd.enabled()) {
     $('#winDirectMsg').textContent = 'Conectar abre a Área de Trabalho Remota (mstsc) direto neste PC, já com a senha salva, sem baixar arquivo.';
@@ -1522,7 +1641,7 @@ loadInfo();
     s = s || migrateConn({ groupId: groupId || '', credentialId: groupId ? '' : 'none', type: 'rdp' });
     sf.reset(); sf.id.value = isNew ? '' : s.id;
     sf.groupId.innerHTML = `<option value="">Sem grupo</option>` + opts(groupOptions(), s.groupId);
-    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway']) sf[k].value = s[k] ?? '';
+    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway', 'ports']) sf[k].value = s[k] ?? '';
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) sf[k].checked = !!s[k];
     fillServerCreds(s.credentialId);
     $('#serverTitle').textContent = isNew ? (s.groupId ? `Novo servidor em ${groupPath(s.groupId)}` : 'Novo servidor') : (s.name || s.host);
@@ -1541,7 +1660,8 @@ loadInfo();
   const HOST_RE = /^[A-Za-z0-9._\-\[\]:]{1,253}$/;
   function readServer() {
     const s = { id: sf.id.value || uid() };
-    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway']) s[k] = (sf[k].value || '').trim();
+    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway', 'ports']) s[k] = (sf[k].value || '').trim();
+    if (window.StellmaCheck) s.ports = window.StellmaCheck.parsePorts(s.ports).value;
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) s[k] = sf[k].checked;
     if (s.credentialId === '__new') s.credentialId = s.groupId ? '' : 'none';
     if (s.credentialId !== 'manual') s.user = '';
@@ -1666,6 +1786,7 @@ loadInfo();
     main.onclick = () => openServer(s);
     const acts = el('div', 'node-actions');
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
+    if (window.StellmaCheck) acts.append(btn('Testar', () => { const box = $('#listHint'); window.StellmaCheck.run(s, box); box.scrollIntoView({ block: 'nearest' }); }, '', 'Ping e portas do servidor'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
     acts.append(btn('Editar', () => openServer(s)));
     acts.append(btn('Duplicar', () => duplicateServer(s)));

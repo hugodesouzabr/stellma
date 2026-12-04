@@ -108,13 +108,15 @@
   const winDirect = {
     available: platform === 'win32' && !embedded,
     // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
-    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
-    needsUpdate: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '1'; } catch { return false; } },
-    key: () => { try { return localStorage.getItem(WD) === '2' ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
+    // '3' = atual (senha + Testar); '2' = senha sem Testar; '1' = sem senha. As antigas pedem para ativar de novo.
+    enabled: () => { try { return platform === 'win32' && !embedded && ['1', '2', '3'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    needsUpdate: () => { try { return platform === 'win32' && !embedded && ['1', '2'].includes(localStorage.getItem(WD)); } catch { return false; } },
+    canTest: () => { try { return platform === 'win32' && !embedded && localStorage.getItem(WD) === '3'; } catch { return false; } },
+    key: () => { try { return ['2', '3'].includes(localStorage.getItem(WD)) ? localStorage.getItem(WD + '.key') : null; } catch { return null; } },
     enable: () => {
       const key = window.StellmaWinDirect.newKey();
       download('ativar-stellma.cmd', window.StellmaWinDirect.setupCmd(key), 'application/x-bat');
-      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, '2'); } catch {}
+      try { localStorage.setItem(WD + '.key', key); localStorage.setItem(WD, '3'); } catch {}
     },
     disable: () => { download('desativar-stellma.cmd', window.StellmaWinDirect.removeCmd(), 'application/x-bat'); try { localStorage.removeItem(WD); localStorage.removeItem(WD + '.key'); } catch {} },
   };

@@ -185,3 +185,9 @@ body.sheet-open { overflow: hidden; }
 button.link { background: none; border: 0; color: var(--accent2); padding: 0 4px; font-size: 13px; }
 .dash-recent { display: flex; align-items: center; gap: 12px; }
 .dash-recent .meta { flex: 1; }
+/* Testar servidor */
+.check-list { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; max-width: 520px; }
+.check-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.check-row b { font-weight: 600; text-align: right; }
+.check-row.ok b { color: var(--ok); }
+.check-row.bad b { color: var(--bad); }

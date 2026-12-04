@@ -177,7 +177,7 @@
     s = s || migrateConn({ groupId: groupId || '', credentialId: groupId ? '' : 'none', type: 'rdp' });
     sf.reset(); sf.id.value = isNew ? '' : s.id;
     sf.groupId.innerHTML = `<option value="">Sem grupo</option>` + opts(groupOptions(), s.groupId);
-    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway']) sf[k].value = s[k] ?? '';
+    for (const k of ['name', 'host', 'port', 'type', 'user', 'resolution', 'audio', 'gateway', 'ports']) sf[k].value = s[k] ?? '';
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) sf[k].checked = !!s[k];
     fillServerCreds(s.credentialId);
     $('#serverTitle').textContent = isNew ? (s.groupId ? `Novo servidor em ${groupPath(s.groupId)}` : 'Novo servidor') : (s.name || s.host);
@@ -196,7 +196,8 @@
   const HOST_RE = /^[A-Za-z0-9._\-\[\]:]{1,253}$/;
   function readServer() {
     const s = { id: sf.id.value || uid() };
-    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway']) s[k] = (sf[k].value || '').trim();
+    for (const k of ['name', 'host', 'port', 'type', 'groupId', 'credentialId', 'user', 'resolution', 'audio', 'gateway', 'ports']) s[k] = (sf[k].value || '').trim();
+    if (window.StellmaCheck) s.ports = window.StellmaCheck.parsePorts(s.ports).value;
     for (const k of ['multimon', 'clipboard', 'drives', 'printers', 'admin', 'reconnect']) s[k] = sf[k].checked;
     if (s.credentialId === '__new') s.credentialId = s.groupId ? '' : 'none';
     if (s.credentialId !== 'manual') s.user = '';
@@ -321,6 +322,7 @@
     main.onclick = () => openServer(s);
     const acts = el('div', 'node-actions');
     acts.append(btn('Conectar', () => connectServer(s), 'primary'));
+    if (window.StellmaCheck) acts.append(btn('Testar', () => { const box = $('#listHint'); window.StellmaCheck.run(s, box); box.scrollIntoView({ block: 'nearest' }); }, '', 'Ping e portas do servidor'));
     if (cred && cred.secret) acts.append(btn('Senha', () => copyPassword(cred), '', 'Copiar senha'));
     acts.append(btn('Editar', () => openServer(s)));
     acts.append(btn('Duplicar', () => duplicateServer(s)));

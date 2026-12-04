@@ -88,6 +88,9 @@ const CASES = [
     await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(200);
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 3000 }).catch(() => null), p.click('.node.server:has-text("SRV-TESTE") button:has-text("Conectar")')]);
     await p.waitForTimeout(300);
+    await p.click('.node.server:has-text("SRV-TESTE") button:has-text("Testar")'); await p.waitForTimeout(300);
+    const chk = await p.textContent('#listHint');
+    ok(chk.includes('Porta 3389') && chk.includes('Copiar comandos'), 'Testar mostra ping e portas do servidor', chk.slice(0, 120));
     await p.evaluate(() => document.querySelector('[data-view="home"]').click());
     ok((await p.textContent('#dashRecent')).includes('SRV-TESTE'), 'servidor conectado aparece em Conexões recentes');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sem rolagem lateral');

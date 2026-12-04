@@ -315,7 +315,7 @@ function renderWinDirect() {
   const add = (text, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls; b.onclick = fn; acts.appendChild(b); };
   const help = $('#winDirectHelp');
   if (wd.needsUpdate && wd.needsUpdate()) {
-    $('#winDirectMsg').textContent = 'Atualize a ativação para o Conectar entrar direto com a senha salva, sem pedir senha.';
+    $('#winDirectMsg').textContent = 'Atualize a ativação: o Conectar passa a entrar direto com a senha salva e o Testar mostra o ping e as portas de cada servidor.';
     add('Atualizar ativação', () => { wd.enable(); renderWinDirect(); showSetupHelp(); }, 'primary');
   } else if (wd.enabled()) {
     $('#winDirectMsg').textContent = 'Conectar abre a Área de Trabalho Remota (mstsc) direto neste PC, já com a senha salva, sem baixar arquivo.';
