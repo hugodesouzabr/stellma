@@ -32,7 +32,7 @@ const MAC = ([ua, d]) => {
   try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied.push(t); } } }); } catch {}
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a');
-    if (a && /^(rdp|ssh|vnc|ms-|x-apple)/i.test(a.getAttribute('href') || '')) { e.preventDefault(); window.__opened.push({ href: a.getAttribute('href'), protocol: a.protocol }); }
+    if (a && /^(rdp|ssh|vnc|ms-|x-apple|shortcuts)/i.test(a.getAttribute('href') || '')) { e.preventDefault(); window.__opened.push({ href: a.getAttribute('href'), protocol: a.protocol }); }
   }, true);
   if (!sessionStorage.getItem('seeded')) { localStorage.setItem('stellma.connections', d); sessionStorage.setItem('seeded', '1'); }
 };
@@ -127,6 +127,25 @@ function serve() {
     await p.waitForTimeout(300);
     ok(rdp2.includes('username:s:XYZ\\admin') && !rdp2.includes('Senha#123'), 'credencial salva: .rdp com o usuário (sem a senha no arquivo)', rdp2);
     ok((await p.evaluate(() => window.__copied)).includes('Senha#123'), 'credencial salva: senha copiada para colar no Windows App (⌘V)', JSON.stringify(await p.evaluate(() => window.__copied)));
+    // Atalho "Stellma Conectar Mac": entra direto com usuário e senha (senha só na 1ª vez, pela área de transferência)
+    await p.evaluate(() => { localStorage.setItem('stellma.macDirect', 'ready'); window.__opened = []; window.__copied = []; });
+    let dls = 0; p.on('download', () => dls++);
+    await row('ADDDS02').getByRole('button', { name: 'Conectar' }).click(); await p.waitForTimeout(400);
+    opened = await p.evaluate(() => window.__opened);
+    const sc = opened[0] && opened[0].href.startsWith('shortcuts://run-shortcut?name=Stellma%20Conectar%20Mac&input=text&text=') ? JSON.parse(decodeURIComponent(opened[0].href.split('&text=')[1])) : null;
+    ok(sc && sc.host === '10.1.2.3' && sc.user === 'XYZ\\admin' && sc.pw === true && sc.ok === true && /^[0-9A-F-]{36}$/.test(sc.id), 'atalho Mac (1ª vez): chama o atalho com host, usuário e pw=true', JSON.stringify(opened));
+    ok(!opened[0].href.includes('Senha#123'), 'atalho Mac: a senha nunca vai no link');
+    ok((await p.evaluate(() => window.__copied)).includes('Senha#123'), 'atalho Mac (1ª vez): senha vai pela área de transferência');
+    ok(dls === 0, 'atalho Mac: não baixa arquivo');
+    await p.evaluate(() => { window.__opened = []; window.__copied = []; });
+    await row('ADDDS02').getByRole('button', { name: 'Conectar' }).click(); await p.waitForTimeout(400);
+    opened = await p.evaluate(() => window.__opened);
+    const sc2 = opened[0] ? JSON.parse(decodeURIComponent(opened[0].href.split('&text=')[1])) : null;
+    ok(sc2 && sc2.pw === false && sc2.id === sc.id, 'atalho Mac (depois): só abre o PC salvo, mesmo ID, sem senha', JSON.stringify(sc2));
+    ok((await p.evaluate(() => window.__copied)).length === 0, 'atalho Mac (depois): não mexe na área de transferência');
+    await p.evaluate(() => { window.__opened = []; });
+    await row('Linux01').getByRole('button', { name: 'Conectar' }).click(); await p.waitForTimeout(300);
+    ok((await p.evaluate(() => window.__opened))[0].href.startsWith('ssh://'), 'SSH continua abrindo no Terminal com o atalho ligado');
     ok(errs.length === 0, 'sem erros de JavaScript', errs.join(' | '));
     await ctx.close();
   }

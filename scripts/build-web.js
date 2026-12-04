@@ -26,7 +26,7 @@ fs.writeFileSync(path.join(site, '.nojekyll'), '');
 // a página confere version.json sem cache e, se houver versão nova, recarrega sozinha uma vez.
 {
   const idx = path.join(site, 'index.html'); const page = fs.readFileSync(idx, 'utf8');
-  const V = require('crypto').createHash('sha1').update(page + (fs.existsSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt')) ? fs.readFileSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt'), 'utf8') : '')).digest('hex').slice(0, 7);
+  const V = require('crypto').createHash('sha1').update(page + (fs.existsSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt')) ? fs.readFileSync(path.join(__dirname, '..', 'shortcut', 'icloud-url.txt'), 'utf8') : '') + (fs.existsSync(path.join(__dirname, '..', 'shortcut', 'mac', 'icloud-url.txt')) ? fs.readFileSync(path.join(__dirname, '..', 'shortcut', 'mac', 'icloud-url.txt'), 'utf8') : '')).digest('hex').slice(0, 7);
   fs.writeFileSync(path.join(site, 'version.json'), JSON.stringify({ v: V }));
   const upd = `<script>window.STELLMA_VERSION = ${JSON.stringify(V)};
 (function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -44,5 +44,8 @@ if (fs.existsSync(sc)) {
   // Link do iCloud (abre "Adicionar Atalho" direto); sem ele, usa o arquivo assinado
   const linkFile = path.join(__dirname, '..', 'shortcut', 'icloud-url.txt');
   const url = fs.existsSync(linkFile) ? fs.readFileSync(linkFile, 'utf8').trim() : 'stellma-conectar.shortcut';
-  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<link rel="manifest"', `<script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: ${JSON.stringify(url)} };</script>\n  <link rel="manifest"`));
+  // Atalho do Mac (StellMa Conectar Mac): link do iCloud em shortcut/mac/icloud-url.txt
+  const macLink = path.join(__dirname, '..', 'shortcut', 'mac', 'icloud-url.txt');
+  const macUrl = fs.existsSync(macLink) ? fs.readFileSync(macLink, 'utf8').trim() : '';
+  fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<link rel="manifest"', `<script>window.STELLMA_CONFIG = window.STELLMA_CONFIG || { shortcutUrl: ${JSON.stringify(url)}, macShortcutUrl: ${JSON.stringify(macUrl)} };</script>\n  <link rel="manifest"`));
 }

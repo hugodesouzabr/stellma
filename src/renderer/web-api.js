@@ -105,6 +105,26 @@
   const LS = 'stellma.connections';
   // Windows: Conectar direto no mstsc depois da ativação única neste PC (ver windows-direct.js)
   const WD = 'stellma.winDirect';
+  // Mac: atalho "Stellma Conectar Mac" (app Atalhos). Salva o PC no Windows App com usuário e senha (a senha vai
+  // pela área de transferência só na 1ª vez e fica no Keychain do Windows App), abre o PC salvo e dá OK no aviso.
+  const MD = 'stellma.macDirect';
+  const MAC_SHORTCUT = { name: 'Stellma Conectar Mac', install: (window.STELLMA_CONFIG && window.STELLMA_CONFIG.macShortcutUrl) || '' };
+  function macUuid(id) { // UUID fixo por servidor do StellMa (o Windows App identifica o PC salvo por ele)
+    let h = ''; for (let k = 0; k < 4; k++) { let x = 2166136261 ^ k; for (const ch of 'stellma:' + id) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } h += x.toString(16).padStart(8, '0'); }
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`.toUpperCase();
+  }
+  const macDirect = {
+    available: platform === 'darwin' && !embedded,
+    name: MAC_SHORTCUT.name, install: MAC_SHORTCUT.install,
+    ready: () => { try { return platform === 'darwin' && !embedded && localStorage.getItem(MD) === 'ready'; } catch { return false; } },
+    set: (on) => { try { on ? localStorage.setItem(MD, 'ready') : localStorage.removeItem(MD); } catch {} },
+    // servidores cuja senha já foi entregue ao Windows App (chave muda se trocar host, usuário ou senha)
+    savedKey: (s, secretTag) => savedKey(['mac', s.id, s.host, s.port || '', s.user || '', secretTag || ''].join('|')),
+    isSaved: (k) => { try { return JSON.parse(localStorage.getItem(MD + '.saved') || '[]').includes(k); } catch { return false; } },
+    markSaved: (k) => { try { const l = JSON.parse(localStorage.getItem(MD + '.saved') || '[]').filter((x) => x !== k); l.push(k); localStorage.setItem(MD + '.saved', JSON.stringify(l.slice(-500))); } catch {} },
+    payload: (o) => JSON.stringify({ v: 1, id: macUuid(o.id || o.host), label: String(o.name || o.host).slice(0, 80), host: o.host, port: o.port ? String(o.port) : '', user: o.user || '', pw: !!o.pw, ok: o.notice !== false }),
+    runUrl: (text) => `shortcuts://run-shortcut?name=${encodeURIComponent(MAC_SHORTCUT.name)}&input=text&text=${encodeURIComponent(text)}`,
+  };
   const winDirect = {
     available: platform === 'win32' && !embedded,
     // '2' = ativação com chave (senha entra direto); '1' = ativação antiga, sem senha (pede para ativar de novo)
@@ -191,6 +211,17 @@
         return ok({ direct: true, withPassword: !!secret, hint: `${secret ? 'Entrando' : 'Abrindo a Área de Trabalho Remota'} → ${name || host}${secret ? ' com a senha salva' : ''}. Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.`,
           file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' } });
       }
+      if (platform === 'darwin' && !opts.noShortcut) {
+        // Mac com o atalho: abre o PC salvo no Windows App já com usuário e senha (o navegador só pergunta "Abrir Atalhos?")
+        if (macDirect.ready()) {
+          openUri(macDirect.runUrl(macDirect.payload({ ...opts, pw: !!opts.macPassword })));
+          return ok({ direct: true, viaMacShortcut: true, file: { name: file, text: fileText, type: 'application/x-rdp', label: 'Não abriu? Baixar .rdp' }, hint: `Entrando em ${name || host}…${opts.macPassword ? ' (1ª vez: o Windows App guarda a senha)' : ''} Se o navegador perguntar, marque "Sempre permitir" e clique em Abrir.` });
+        }
+        if (macDirect.install) {
+          openUri(macDirect.install); macDirect.set(true);
+          return ok({ macShortcutInstall: true, hint: 'Primeira vez neste Mac: clique em "Adicionar Atalho" e depois em Conectar de novo.' });
+        }
+      }
       download(file, fileText, 'application/x-rdp');
       if (platform === 'darwin') {
         // Mac: o .rdp baixado abre no Windows App com todas as opções. O link rdp:// fica como segunda opção.
@@ -255,7 +286,7 @@
       return ok({ times });
     },
 
-    winDirect,
+    winDirect, macDirect,
     listConnections: async () => { try { return ok({ list: JSON.parse(localStorage.getItem(LS) || '[]') }); } catch { return ok({ list: [] }); } },
     saveConnections: async (list) => { try { localStorage.setItem(LS, JSON.stringify(list)); } catch {} return ok(); },
   };
