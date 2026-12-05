@@ -25,6 +25,12 @@ ok(ipmask('1.2.3.4/32').first === '1.2.3.4' && ipmask('1.2.3.4/31').first === '1
 ok(ipmask('0.0.0.0/0').broadcast === '255.255.255.255' && ipmask('8.8.8.8/0').kind === 'Público', '/0 cobre tudo');
 ok(['256.1.1.1/24', '1.2.3/24', '1.2.3.4/33', '1.2.3.4 255.0.255.0', 'abc', '', '01.2.3.4/8'].every((x) => !ipmask(x).ok), 'recusa IP e máscara inválidos');
 
+console.log('\n1b. Serviços (nome + porta)');
+const sv = Check.parsePorts('3389 RDP/TS, 3330 TS; 1433 SQL Server\n443 1433, 70000, x;calc, 22-SSH');
+ok(sv.value === '3389 RDP/TS, 3330 TS, 1433 SQL Server, 443, 22 SSH' && !sv.ok && sv.bad.includes('70000'), 'lê "porta nome", recusa porta inválida e nome estranho', JSON.stringify(sv));
+ok(Check.portsOf({ port: '3389', ports: '3330 TS, 1433 SQL Server' }).join() === '3389,3330,1433' && Check.serviceName({ ports: '3330 TS' }, 3330) === 'TS' && Check.serviceName({}, 3389) === 'RDP', 'portas do servidor e nomes (com nome padrão)');
+ok(Check.parsePorts('443 1433').value === '443, 1433', 'formato antigo (só números) continua valendo');
+
 console.log('\n2. Comandos de ping, traceroute e portas');
 ok(Check.commands('win32', 'h1', [], 'trace')[0] === 'tracert -d h1' && Check.commands('darwin', 'h1', [], 'trace')[0] === 'traceroute -n h1', 'traceroute por sistema');
 ok(Check.commands('win32', 'h1', [], 'ping').join() === 'ping -n 4 h1' && Check.commands('darwin', 'h1', [22, 443], 'ports').join('|') === 'nc -vz -w 3 h1 22|nc -vz -w 3 h1 443', 'ping só ping; portas só portas');
@@ -158,6 +164,15 @@ const CASES = [
     ok((await p.textContent('#searchResults')).includes('SRV-FINANCEIRO'), 'busca acha servidor pelo IP');
     await p.keyboard.press('Escape');
     ok(await p.isVisible('.node.server .dot.unknown'), 'servidor começa "não verificado"');
+    // Ferramentas do servidor: Testar mostra os serviços pelo nome e oferece rota, testar tudo e histórico
+    await p.click('.node.server:has-text("SRV-FINANCEIRO") button:has-text("Editar")');
+    await p.fill('#serverForm [name=ports]', '3330 TS, 1433 SQL Server'); await p.click('#serverForm button[type=submit]'); await p.waitForTimeout(150);
+    await p.click('.node.server:has-text("SRV-FINANCEIRO") button:has-text("Testar")'); await p.waitForTimeout(150);
+    const tst = await p.textContent('#listHint');
+    ok(tst.includes('Porta 3389 · RDP') && tst.includes('Porta 3330 · TS') && tst.includes('Porta 1433 · SQL Server'), 'Testar mostra cada serviço pelo nome', tst.slice(0, 200));
+    await p.click('#listHint button:has-text("Rota")'); ok((await p.textContent('#listHint')).includes('Rota até SRV-FINANCEIRO'), 'Traceroute do servidor com o IP dele');
+    await p.click('#listHint button:has-text("Testar tudo")'); ok((await p.textContent('#listHint')).includes('Porta 1433'), 'Testar tudo volta para ping e portas');
+    await p.click('#listHint button:has-text("Histórico")'); ok((await p.textContent('#listHint')).includes('Histórico de SRV-FINANCEIRO'), 'Histórico do servidor');
     await p.evaluate(() => { const s = window.stellmaConnections.data.connections[0]; window.stellmaStatus.record(s, 'online'); window.stellmaStatus.record(s, 'offline', 'Servidor não está respondendo'); });
     await p.evaluate(() => window.stellmaShow('home'));
     ok((await p.textContent('#kpiOffline')) === '1' && (await p.textContent('#donutTotal')) === '1', 'KPI Offline e Status Geral contam o servidor');

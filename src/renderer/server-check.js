@@ -10,22 +10,35 @@
   const DEFAULT_PORT = { rdp: 3389, ssh: 22, vnc: 5900 };
   const WEB_PORTS = { 80: 'http', 8080: 'http', 443: 'https', 8443: 'https' };
 
+  // Serviços do servidor: "porta" ou "porta nome", separados por vírgula, ponto e vírgula ou linha.
+  // Ex.: "3389 RDP/TS, 3330 TS, 1433 SQL Server". Também aceita só números separados por espaço ("443 1433").
+  const NAME_RE = /^[\p{L}\p{N} ._/+()#&-]{1,30}$/u;
+  function services(text) {
+    const out = []; const bad = [];
+    for (const item of String(text || '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
+      if (/^\d+(\s+\d+)*$/.test(item)) { for (const n of item.split(/\s+/)) (+n >= 1 && +n <= 65535 ? out.push({ port: +n, name: '' }) : bad.push(n)); continue; }
+      const m = item.match(/^(\d{1,5})\s*[-:]?\s*(.+)$/);
+      if (m && +m[1] >= 1 && +m[1] <= 65535 && NAME_RE.test(m[2].trim())) out.push({ port: +m[1], name: m[2].trim() }); else bad.push(item);
+    }
+    const seen = new Set(); return { list: out.filter((x) => !seen.has(x.port) && seen.add(x.port)), bad };
+  }
+  const DEFAULT_NAME = { 3389: 'RDP', 22: 'SSH', 5900: 'VNC', 443: 'HTTPS', 80: 'HTTP', 1433: 'SQL Server', 3306: 'MySQL', 5432: 'PostgreSQL', 445: 'SMB', 53: 'DNS', 25: 'SMTP', 5985: 'WinRM', 8080: 'HTTP', 8443: 'HTTPS' };
   // Portas do servidor: as configuradas para monitorar, senão a porta da conexão
   function portsOf(s) {
-    const list = String(s.ports || '').split(/[\s,;]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 65536);
+    const list = services(s.ports).list.map((x) => x.port);
     const main = Number(s.port) || DEFAULT_PORT[s.type || 'rdp'] || 3389;
     return [...new Set([main, ...list])].slice(0, 12);
   }
+  function serviceName(s, port) { const f = services(s.ports).list.find((x) => x.port === port); return (f && f.name) || DEFAULT_NAME[port] || ''; }
   function parsePorts(text) {
-    const parts = String(text || '').split(/[\s,;]+/).filter(Boolean);
-    const bad = parts.filter((p) => !/^\d{1,5}$/.test(p) || +p < 1 || +p > 65535);
-    return { ok: !bad.length, value: [...new Set(parts.filter((p) => !bad.includes(p)).map(Number))].join(', ') };
+    const r = services(text);
+    return { ok: !r.bad.length, bad: r.bad, value: r.list.map((x) => (x.name ? `${x.port} ${x.name}` : String(x.port))).join(', ') };
   }
 
   // Script PowerShell do teste (host e portas já validados: só letras, números, ponto, hífen e vírgula)
   function testScript(host, ports) {
     return [
-      `$Host.UI.RawUI.WindowTitle = 'StellMa - teste de ${host}'`,
+      `$Host.UI.RawUI.WindowTitle = 'Stellma - teste de ${host}'`,
       `Write-Host ''; Write-Host 'Ping ${host}' -ForegroundColor Cyan`,
       `ping -n 4 ${host}`,
       `Write-Host ''; Write-Host 'Portas' -ForegroundColor Cyan`,
@@ -38,12 +51,12 @@
       `Write-Host ''`,
     ].join('\r\n');
   }
-  const batFile = (host, ports) => `@echo off\r\nREM StellMa: teste de ${host}\r\ntitle StellMa - teste de ${host}\r\nset "STELLMA_SELF=%~f0"\r\n` +
+  const batFile = (host, ports) => `@echo off\r\nREM Stellma: teste de ${host}\r\ntitle Stellma - teste de ${host}\r\nset "STELLMA_SELF=%~f0"\r\n` +
     `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iex (([IO.File]::ReadAllText($env:STELLMA_SELF) -split ('#=P'+'S=#'), 2)[1])"\r\n` +
     `pause\r\nexit /b\r\n#=PS=#\r\n${testScript(host, ports)}\r\n`;
   const testUri = (host, ports) => `stellma:test?h=${host}&p=${ports.join(',')}`;
   // .bat só de ping ou só de traceroute (ferramentas Ping e Traceroute)
-  const simpleBat = (only, host) => `@echo off\r\ntitle StellMa - ${only === 'trace' ? 'rota' : 'ping'} de ${host}\r\n` +
+  const simpleBat = (only, host) => `@echo off\r\ntitle Stellma - ${only === 'trace' ? 'rota' : 'ping'} de ${host}\r\n` +
     (only === 'trace' ? `tracert -d -h 30 ${host}` : `ping -n 4 ${host}`) + `\r\npause\r\n`;
 
   // Comandos prontos para copiar, por sistema
@@ -88,7 +101,7 @@
       const secure = typeof location !== 'undefined' && location.protocol === 'https:';
       for (const p of ports) {
         const web = WEB_PORTS[p] && !(secure && WEB_PORTS[p] === 'http') && api.canFetch !== false;
-        const b = line(`Porta ${p}`, web ? 'testando…' : 'o navegador não testa esta porta');
+        const nm = serviceName(s, p); const b = line(`Porta ${p}${nm ? ' · ' + nm : ''}`, web ? 'testando…' : 'o navegador não testa esta porta');
         if (web) webResults.push(probeWeb(host, p).then((r) => { b.textContent = r.open ? `responde (${r.ms} ms)` : 'não respondeu'; b.parentNode.classList.add(r.open ? 'ok' : 'bad'); return r.open; }));
       }
     }
@@ -101,6 +114,12 @@
     }
     const cmds = commands(platform, host, ports, only).join('\n');
     add('Copiar comandos', () => (api.copy ? api.copy(cmds) : navigator.clipboard.writeText(cmds)));
+    // No servidor cadastrado: as outras ferramentas com o mesmo IP, e o histórico dele
+    if (s.id && !opts.tool) {
+      if (only !== 'trace') add('Rota (traceroute)', () => run(s, box, { only: 'trace' }));
+      if (only) add('Testar tudo', () => run(s, box));
+      if (root.stellmaStatus) add('Histórico', () => root.stellmaStatus.history(s, box));
+    }
     box.appendChild(acts);
     const hint = document.createElement('p'); hint.className = 'hint';
     hint.textContent = native ? 'A janela mostra o ping de verdade e cada porta em verde (aberta) ou vermelho (fechada ou bloqueada).'
@@ -112,6 +131,6 @@
     return { ports, native };
   }
 
-  const api = { portsOf, parsePorts, testScript, batFile, simpleBat, testUri, commands, run, HOST_RE };
+  const api = { portsOf, parsePorts, services, serviceName, testScript, batFile, simpleBat, testUri, commands, run, HOST_RE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StellmaCheck = api;
 })(typeof window !== 'undefined' ? window : globalThis);

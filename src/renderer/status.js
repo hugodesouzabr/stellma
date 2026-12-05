@@ -40,9 +40,9 @@
     }
     svg.innerHTML = html;
   }
-  function alertsTable(box, limit) {
+  function alertsTable(box, limit, only) {
     if (!box) return; box.innerHTML = '';
-    const list = load(AL, []).slice(0, limit);
+    const list = (only || load(AL, [])).slice(0, limit);
     if (!list.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Nenhum alerta. Eles aparecem quando um teste mostra um servidor ou porta fora do ar, ou de volta.'; box.appendChild(p); return; }
     const head = document.createElement('div'); head.className = 'al-row al-head';
     for (const h of ['Data/Hora', 'Equipamento', 'Tipo', 'Mensagem']) { const s = document.createElement('span'); s.textContent = h; head.appendChild(s); }
@@ -81,7 +81,19 @@
     render();
     if (window.stellmaDashboard && window.stellmaDashboard.renderHistory) window.stellmaDashboard.renderHistory();
   }
+  // Histórico de um servidor (status atual e alertas dele)
+  function history(s, box) {
+    box.innerHTML = '';
+    const t = document.createElement('strong'); t.textContent = `Histórico de ${s.name || s.host}`; box.appendChild(t);
+    const st = of(s.id); const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = st ? `Status: ${label(st.state)} · último teste em ${new Date(st.at).toLocaleString('pt-BR')}` : 'Ainda não testado neste aparelho.';
+    box.appendChild(p);
+    const list = load(AL, []).filter((a) => a.id === s.id);
+    const wrap = document.createElement('div'); wrap.className = 'alerts'; box.appendChild(wrap);
+    if (!list.length) { const q = document.createElement('p'); q.className = 'muted'; q.textContent = 'Sem alertas para este servidor.'; wrap.appendChild(q); return; }
+    alertsTable(wrap, 50, list);
+  }
   const clear = $('#clearAlerts'); if (clear) clear.onclick = () => { save(AL, []); renderAlerts(); };
-  window.stellmaStatus = { record, of, label, counts, render, renderAlerts };
+  window.stellmaStatus = { record, of, label, counts, render, renderAlerts, history };
   setTimeout(render, 0);
 })();

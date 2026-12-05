@@ -154,14 +154,14 @@
         f.host.oninput = render; f.os.onchange = render; render();
       },
       tcp(body) {
-        const { f, out } = form(body, 'Testar', (f, out) => { const h = cleanHost(f.host.value); if (!needHost(out, h)) return; const p = Check.parsePorts(f.port.value); if (!p.ok || !p.value) { out.textContent = 'Porta inválida (1 a 65535).'; return; } Check.run({ name: h, host: h, port: p.value.split(',')[0] }, out, { only: 'ports' }); });
+        const { f, out } = form(body, 'Testar', (f, out) => { const h = cleanHost(f.host.value); if (!needHost(out, h)) return; const p = Check.parsePorts(f.port.value); if (!p.ok || !p.value) { out.textContent = 'Porta inválida (1 a 65535).'; return; } Check.run({ name: h, host: h, port: p.value.split(',')[0] }, out, { only: 'ports', tool: true }); });
         field(f, 'Host ou IP', 'host', { placeholder: '10.1.2.1' }); field(f, 'Porta', 'port', { placeholder: '3389', value: '3389', narrow: true, numeric: true });
         out.append(el('p', 'hint', 'Equivale ao "telnet host porta": diz se a porta aceita conexão.'));
       },
       ping(body) {
         const { f } = form(body, 'Pingar', async (f, out) => {
           const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
-          Check.run({ name: h, host: h }, out, { only: 'ping' });
+          Check.run({ name: h, host: h }, out, { only: 'ping', tool: true });
           if (!canFetch) return;
           const lat = el('div', 'check-row'); lat.append(el('span', '', 'Latência pela internet (HTTPS)'), el('b', '', 'medindo…'));
           out.querySelector('.check-list')?.prepend(lat);
@@ -172,7 +172,7 @@
         field(f, 'Host ou IP', 'host', { placeholder: 'google.com ou 10.1.2.1' });
       },
       trace(body) {
-        const { f } = form(body, 'Traçar rota', (f, out) => { const h = cleanHost(f.host.value); if (!needHost(out, h)) return; Check.run({ name: h, host: h }, out, { only: 'trace' }); });
+        const { f } = form(body, 'Traçar rota', (f, out) => { const h = cleanHost(f.host.value); if (!needHost(out, h)) return; Check.run({ name: h, host: h }, out, { only: 'trace', tool: true }); });
         field(f, 'Host ou IP', 'host', { placeholder: 'google.com' });
       },
       dns(body) {
@@ -196,7 +196,7 @@
         const { f, out } = form(body, 'Testar portas', (f, out) => {
           const h = cleanHost(f.host.value); if (!needHost(out, h)) return;
           const p = Check.parsePorts(f.ports.value); if (!p.ok || !p.value) { out.textContent = 'Portas inválidas. Use números de 1 a 65535 separados por vírgula.'; return; }
-          const list = p.value.split(', ').map(Number); Check.run({ name: h, host: h, port: list[0], ports: list.slice(1).join(',') }, out, { only: 'ports' });
+          const list = p.value.split(', ').map(Number); Check.run({ name: h, host: h, port: list[0], ports: list.slice(1).join(',') }, out, { only: 'ports', tool: true });
         });
         field(f, 'Host ou IP', 'host', { placeholder: '10.1.2.1' }); field(f, 'Portas', 'ports', { value: '3389, 22, 80, 443', placeholder: '3389, 443, 1433' });
         out.append(el('p', 'hint', 'Até 12 portas. Ex.: 3389 (RDP), 22 (SSH), 443 (HTTPS), 1433 (SQL Server), 5985 (WinRM).'));
