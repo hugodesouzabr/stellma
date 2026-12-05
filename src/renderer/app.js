@@ -126,11 +126,10 @@ let rotatePending = null;
 const LAND_KEY = 'stellma.landscapeDone';
 const landKey = (c) => `${(c.host || '').toLowerCase()}:${c.port || 3389}`;
 function landList() { try { return JSON.parse(localStorage.getItem(LAND_KEY) || '[]'); } catch { return []; } }
-function landDone(c) { return landList().includes(landKey(c)); }
 function markLand(c) { try { const l = landList().filter((k) => k !== landKey(c)); l.push(landKey(c)); localStorage.setItem(LAND_KEY, JSON.stringify(l.slice(-500))); } catch {} }
 function needsRotate(c) {
   return WEB && api.platform === 'ios' && !api.embedded && (c.type || 'rdp') === 'rdp' && !c.noShortcut && !c.viaLink
-    && api.shortcut && api.shortcut.ready() && !landDone(c) && portrait();
+    && api.shortcut && api.shortcut.ready() && portrait(); // sempre que estiver em pé (a sessão no servidor pode ter sido encerrada)
 }
 function updateRotate() {
   if (!rotatePending) return;
