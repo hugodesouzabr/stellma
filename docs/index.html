@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Stellma">
   
   <title>Stellma</title>
-  <script>window.STELLMA_VERSION = "fd5441a";
+  <script>window.STELLMA_VERSION = "f561c25";
 (function () { try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
   if (!j || !j.v || j.v === window.STELLMA_VERSION) return; var k = 'stellma.reloadedFor';
   try { if (sessionStorage.getItem(k) === j.v) return; sessionStorage.setItem(k, j.v); } catch (e) { return; }
@@ -1550,11 +1550,10 @@ let rotatePending = null;
 const LAND_KEY = 'stellma.landscapeDone';
 const landKey = (c) => `${(c.host || '').toLowerCase()}:${c.port || 3389}`;
 function landList() { try { return JSON.parse(localStorage.getItem(LAND_KEY) || '[]'); } catch { return []; } }
-function landDone(c) { return landList().includes(landKey(c)); }
 function markLand(c) { try { const l = landList().filter((k) => k !== landKey(c)); l.push(landKey(c)); localStorage.setItem(LAND_KEY, JSON.stringify(l.slice(-500))); } catch {} }
 function needsRotate(c) {
   return WEB && api.platform === 'ios' && !api.embedded && (c.type || 'rdp') === 'rdp' && !c.noShortcut && !c.viaLink
-    && api.shortcut && api.shortcut.ready() && !landDone(c) && portrait();
+    && api.shortcut && api.shortcut.ready() && portrait(); // sempre que estiver em pé (a sessão no servidor pode ter sido encerrada)
 }
 function updateRotate() {
   if (!rotatePending) return;

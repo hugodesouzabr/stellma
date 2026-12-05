@@ -201,6 +201,7 @@ async function rotateIfAsked(p) {
       ok(/dynamic resolution:i:0/.test(tx) && /desktopwidth:i:(\d+)/.test(tx) && +tx.match(/desktopwidth:i:(\d+)/)[1] > +tx.match(/desktopheight:i:(\d+)/)[1] && !/screen mode|session bpp/.test(tx), 'no iPhone a tela vai fixa em paisagem, sem redimensionar', tx.replace(/\r\n/g, ' | '));
       ok(sc[0] && sc[0].activation !== false, 'atalho chamado dentro do toque');
       const dl5 = await Promise.all([p.waitForEvent('download', { timeout: 1500 }).catch(() => null), f.tap('#connectFromForm')]).then((x) => x[0]);
+      await p.waitForTimeout(300); await rotateIfAsked(p);
       sc = (await f.evaluate(() => window.__opened)).slice(n0);
       ok(!dl5 && sc.length === 2 && sc[1].href.startsWith('shortcuts://'), 'depois disso, Conectar vai direto pelo atalho (sem baixar arquivo)');
       ok(await f.isVisible('#connHint button.no-shortcut'), 'opção para voltar ao arquivo');
@@ -256,10 +257,12 @@ async function rotateIfAsked(p) {
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(200);
     ok(o4.length === 2 && o4[1].href.startsWith('shortcuts://run-shortcut?name=StellMa%20Conectar') && parseRdpFile(new URL(o4[1].href).searchParams.get('text'))['full address'] === '10.0.0.5:3389', 'depois Conectar abre direto pelo atalho', o4[1] && o4[1].href.slice(0, 80));
     await p.tap('#connectFromForm'); await p.waitForTimeout(400);
+    ok(await p.isVisible('#rotate') && (await p.evaluate(() => window.__opened)).length === 2, 'de novo em pé no mesmo servidor: a tela aparece deitada de novo (a sessão no servidor pode ter terminado)');
+    await rotateIfAsked(p);
     o4 = await p.evaluate(() => window.__opened);
-    ok(!(await p.isVisible('#rotate')) && o4.length === 3 && o4[2].href.startsWith('shortcuts://'), 'próximas conexões do mesmo servidor: abre direto, mesmo em pé');
+    ok(!(await p.isVisible('#rotate')) && o4.length === 3 && o4[2].href.startsWith('shortcuts://'), 'ao virar, conecta sozinho');
     await p.fill('#serverForm input[name=host]', '10.1.10.9'); await p.tap('#connectFromForm'); await p.waitForTimeout(300);
-    ok(await p.isVisible('#rotate'), 'servidor novo: pede para virar de novo (só na 1ª vez)');
+    ok(await p.isVisible('#rotate'), 'servidor novo em pé: tela deitada');
     await p.tap('#rotateCancel'); await p.waitForTimeout(200);
     ok(!(await p.isVisible('#rotate')) && (await p.evaluate(() => window.__opened)).length === 3, 'Cancelar fecha sem abrir nada');
     await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(300);
